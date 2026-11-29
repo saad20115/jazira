@@ -66,8 +66,10 @@ function hasSufficientSecretEntropy(value: string): boolean {
   for (const ch of trimmed) {
     counts.set(ch, (counts.get(ch) ?? 0) + 1)
   }
-  // Require at least 16 distinct characters
-  if (counts.size < 16) {
+  // Require at least 16 distinct characters. A hex secret has only 16 in its whole alphabet, and a
+  // random 64-character hex string misses one of them about a quarter of the time (R1-7), so hex
+  // needs 12.
+  if (counts.size < (HEX_SECRET_PATTERN.test(trimmed) ? 12 : 16)) {
     return false
   }
   // Reject any single character repeated 6+ times consecutively (e.g. 'a'.repeat(64) or 'A'.repeat(48) + ...)
@@ -84,8 +86,27 @@ function hasSufficientSecretEntropy(value: string): boolean {
     return false
   }
   // R1-5: Require at least 256 estimated bits of entropy (length * bits per character >= 256, equivalent to 32 random bytes)
-  const estimatedEntropyBits = trimmed.length * shannonEntropyBitsPerChar(trimmed)
+  const estimatedEntropyBits = trimmed.length * secretBitsPerChar(trimmed)
   return estimatedEntropyBits >= MIN_SECRET_ENTROPY_BITS
+}
+
+const HEX_SECRET_PATTERN = /^[0-9a-f]+$/i
+/** Lowest per-character estimate of a near-uniform hex string; random hex measures well above it. */
+const HEX_UNIFORM_FLOOR_BITS = 3.5
+
+/**
+ * R1-7: a hex alphabet holds exactly 4 bits per character, and the sample estimate of a random hex
+ * string scatters around that ceiling, so `openssl rand -hex 32` landed on either side of the
+ * 256-bit floor. A hex secret whose estimate shows a near-uniform spread is credited the alphabet's
+ * 4 bits; any other secret keeps the sample estimate, so weak secrets in other alphabets are not
+ * credited more than before.
+ */
+function secretBitsPerChar(value: string): number {
+  const measured = shannonEntropyBitsPerChar(value)
+  if (HEX_SECRET_PATTERN.test(value) && measured >= HEX_UNIFORM_FLOOR_BITS) {
+    return 4
+  }
+  return measured
 }
 
 const FORBIDDEN_SUPERUSER_DB_ROLES = new Set([

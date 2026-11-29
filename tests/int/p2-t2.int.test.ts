@@ -121,6 +121,43 @@ async function callUploadApi(options: {
   }
 }
 
+/** The admin edit form's save: multipart with `_payload` and no file part (R1-6). */
+async function callFormPatchApi(options: {
+  collectionSlug: 'media' | 'videos'
+  cookie?: string
+  id: number | string
+  payloadFields: Record<string, unknown>
+}): Promise<{ body: Record<string, unknown>; status: number }> {
+  const formData = new FormData()
+  formData.set('_payload', JSON.stringify(options.payloadFields))
+
+  const headers = new Headers()
+  headers.set('Origin', 'http://localhost:3000')
+  if (options.cookie) {
+    headers.set('Cookie', options.cookie)
+    const tokenMatch = /^payload-token=(.+)$/.exec(options.cookie)
+    if (tokenMatch?.[1]) {
+      headers.set('Authorization', `JWT ${tokenMatch[1]}`)
+    }
+  }
+
+  const slug = [options.collectionSlug, String(options.id)]
+  const request = new Request(`http://localhost:3000/api/${slug.join('/')}`, {
+    method: 'PATCH',
+    headers,
+    body: formData,
+  })
+  const response = await restPatch(request, { params: Promise.resolve({ slug }) })
+  const text = await response.text()
+  let body: Record<string, unknown> = {}
+  try {
+    body = JSON.parse(text) as Record<string, unknown>
+  } catch {
+    body = { raw: text }
+  }
+  return { status: response.status, body }
+}
+
 function createValidMp4Buffer(sizeBytes: number): Buffer {
   const ftypBox = Buffer.from('\x00\x00\x00\x18ftypisom\x00\x00\x02\x00isomiso2mp41', 'binary')
   const totalSize = Math.max(sizeBytes, 32)
@@ -381,6 +418,46 @@ describe('P2-T2 integration suite (videos, brands, stats, materials)', { shuffle
       },
     })
     expect(jsonVideoUploadBypassAttempt.status).toBe(400)
+
+    // 6. R1-6: the admin edit form saves a metadata change as multipart `_payload` (no file) that
+    //    repeats the whole stored document, `filename` and `url` included. That edit must save,
+    //    while a changed `filename` or `url` without a file stays refused (A-02).
+    const storedVideo = await callJsonApi({
+      method: 'GET',
+      slug: ['videos', String(videoDoc.id)],
+      cookie: `payload-token=${editorToken}`,
+    })
+    expect(storedVideo.status).toBe(200)
+    const titleEdit = await callFormPatchApi({
+      collectionSlug: 'videos',
+      cookie: `payload-token=${editorToken}`,
+      id: videoDoc.id,
+      payloadFields: { ...storedVideo.body, title: 'عنوان الفيديو بعد التعديل' },
+    })
+    expect(titleEdit.status).toBe(200)
+    expect((titleEdit.body.doc as { title: string }).title).toBe('عنوان الفيديو بعد التعديل')
+
+    const videoRenameAttempt = await callFormPatchApi({
+      collectionSlug: 'videos',
+      cookie: `payload-token=${editorToken}`,
+      id: videoDoc.id,
+      payloadFields: { ...storedVideo.body, filename: 'other-video.mp4', title: 'rename' },
+    })
+    expect(videoRenameAttempt.status).toBe(400)
+    const videoUrlAttempt = await callFormPatchApi({
+      collectionSlug: 'videos',
+      cookie: `payload-token=${editorToken}`,
+      id: videoDoc.id,
+      payloadFields: {
+        ...storedVideo.body,
+        title: 'url swap',
+        url: 'http://127.0.0.1:9999/ssrf-attempt.mp4',
+      },
+    })
+    expect(videoUrlAttempt.status).toBe(400)
+    const videoAfter = await payload.findByID({ collection: 'videos', id: videoDoc.id, depth: 0 })
+    expect(videoAfter.filename).toBe(videoDoc.filename)
+    expect(videoAfter.title).toBe('عنوان الفيديو بعد التعديل')
   }, 60_000)
 
   it('allows editor CRUD on stats, brands, and materials, validates brand website scheme, and blocks deleting a brand referenced by materials', async () => {

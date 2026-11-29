@@ -30,6 +30,7 @@ import {
 } from '../security/uploadValidation'
 import { withImmutableCreatedAt } from './_shared/immutableTimestamps'
 import {
+  carriesOnlyStoredUploadSource,
   deriveCollectionTargetReferences,
   deriveGlobalTargetReferences,
   findCollectionTargetReferences,
@@ -104,8 +105,9 @@ const validateVideoUploadBeforeOperation: CollectionBeforeOperationHook = async 
     } else if (req.file) {
       await validateAndSanitizeVideoFile(req.file)
     } else if (
-      hasForbiddenVideoUploadSourceFields((args as { data?: unknown }).data) ||
-      hasForbiddenVideoUploadSourceFields(req.data)
+      (hasForbiddenVideoUploadSourceFields((args as { data?: unknown }).data) ||
+        hasForbiddenVideoUploadSourceFields(req.data)) &&
+      !(await carriesOnlyStoredUploadSource(args, req))
     ) {
       throw new ValidationError({
         errors: [

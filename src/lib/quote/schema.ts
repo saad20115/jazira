@@ -1,5 +1,10 @@
 import { z } from 'zod'
 
+// P10-1: this module runs in the browser (QuoteForm), where the public CSP forbids eval. Zod v4
+// probes `new Function('')` when it builds its first object schema unless JIT is off, and that
+// probe raises a `securitypolicyviolation` on /contact. Must run before any `z.object` below.
+z.config({ jitless: true })
+
 /**
  * Pure phone & quote validation schema module (`R-6`, `R-12`).
  *

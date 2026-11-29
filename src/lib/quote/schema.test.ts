@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
 
 import {
   formatPhoneForDisplay,
@@ -8,6 +9,12 @@ import {
   normalizeQuotePhone,
   quotePhoneSchema,
 } from './schema'
+
+describe('P10-1: the browser-side schema module never makes zod probe eval', () => {
+  it('turns zod JIT off as soon as the module loads, so the CSP sees no Function("") probe', () => {
+    expect(z.config().jitless).toBe(true)
+  })
+})
 
 describe('src/lib/quote/schema.ts pure phone validator & E.164 normalizer (R-6, R-12)', () => {
   it('is a pure module that imports only zod (never payload, env, or ipHash) so it is safe in client bundles (R-6)', () => {

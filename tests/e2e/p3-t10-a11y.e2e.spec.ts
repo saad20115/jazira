@@ -47,7 +47,22 @@ async function newQuietContext(
   await context.addInitScript(() => {
     window.sessionStorage.setItem('aljazira_intro_seen', '1')
   })
+  // P10-1: a blocked eval raises a `securitypolicyviolation` event and may write nothing to the
+  // console, so record the events themselves from the first script on every document.
+  await context.addInitScript(() => {
+    const seen: string[] = []
+    ;(window as unknown as { __cspViolations: string[] }).__cspViolations = seen
+    document.addEventListener('securitypolicyviolation', (event) => {
+      seen.push(`${event.effectiveDirective} blocked ${event.blockedURI || '(inline)'}`)
+    })
+  })
   return context
+}
+
+async function cspViolationsOf(page: Page): Promise<string[]> {
+  return await page.evaluate(
+    () => (window as unknown as { __cspViolations?: string[] }).__cspViolations ?? [],
+  )
 }
 
 async function firstSlug(baseURL: string, kind: 'projects' | 'services'): Promise<string | null> {
@@ -75,6 +90,15 @@ async function auditPage(
     const response = await page.goto(path, { waitUntil: 'networkidle' })
     expect(response?.status(), `${path} status`).toBeLessThan(400)
     const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze()
+    for (const violation of await cspViolationsOf(page)) {
+      problems.push({ page: path, text: `securitypolicyviolation: ${violation}` })
+    }
+    // P10-4: the layout template must not repeat a part the page title already ends with.
+    const documentTitle = await page.title()
+    const titleParts = documentTitle.split(' | ').map((part) => part.trim())
+    if (new Set(titleParts).size !== titleParts.length) {
+      problems.push({ page: path, text: `document title repeats a part: ${documentTitle}` })
+    }
     return { path, violations: blockingViolations(results.violations) }
   } finally {
     page.off('console', onConsole)
