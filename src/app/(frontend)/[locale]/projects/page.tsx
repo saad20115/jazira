@@ -237,7 +237,8 @@ export async function generateMetadata({ params }: ProjectsPageProps): Promise<M
     resolveMediaAsset(siteSettings?.defaultSeo?.image, title, 'og')
 
   return {
-    title,
+    // P10-4: `title` already ends with the company name, so the layout template must not add it again.
+    title: { absolute: title },
     description,
     alternates: {
       canonical: `/${rawLocale}/projects`,
