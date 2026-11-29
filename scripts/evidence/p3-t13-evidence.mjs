@@ -6,6 +6,7 @@ import path from 'node:path'
 import { chromium } from '@playwright/test'
 import sharp from 'sharp'
 
+import { assertLoopbackBaseUrl, requireEvidencePassword } from './_target-guard.mjs'
 import { runP3T4Evidence } from './p3-t4-evidence.mjs'
 import { runLighthouseAudit } from './run-lighthouse.mjs'
 
@@ -56,8 +57,10 @@ async function saveCompressedPng(inputBuffer, outPath, maxWidth = 1440) {
 }
 
 async function ensureAdminAuthToken(baseUrl) {
+  // R-5 §3: first-register only on a local site, and no password kept in the repository.
+  assertLoopbackBaseUrl(baseUrl)
   const email = process.env.EVIDENCE_ADMIN_EMAIL || 'admin@aljazira.local'
-  const password = process.env.EVIDENCE_ADMIN_PASSWORD || 'Passw0rd!StrongAdmin2026'
+  const password = requireEvidencePassword('EVIDENCE_ADMIN_PASSWORD')
 
   const loginRes = await fetch(`${baseUrl}/api/users/login`, {
     method: 'POST',

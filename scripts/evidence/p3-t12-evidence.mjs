@@ -6,6 +6,8 @@ import path from 'node:path'
 import { chromium } from '@playwright/test'
 import sharp from 'sharp'
 
+import { assertLoopbackBaseUrl, requireEvidencePassword } from './_target-guard.mjs'
+
 /**
  * Self-contained machine-captured evidence generator for `P3-T12`
  * ("English default + admin Arabic on/off switch", `handoff/tasks/P3-T12.md`).
@@ -15,9 +17,10 @@ import sharp from 'sharp'
  */
 
 const ADMIN_EMAIL = 'p3-t12-evidence-admin@aljazira.co'
-const ADMIN_PASSWORD = 'Strong!AdminPassword#2026'
 const EDITOR_EMAIL = 'p3-t12-evidence-editor@aljazira.co'
-const EDITOR_PASSWORD = 'Strong!EditorPassword#2026'
+// R-5 §3: the passwords come only from the environment (throwaway values for a local run).
+let ADMIN_PASSWORD = ''
+let EDITOR_PASSWORD = ''
 
 function resolvePreviewSecretFromEnv() {
   let payloadSecret = process.env.PAYLOAD_SECRET || ''
@@ -79,6 +82,10 @@ function makeLexical(paragraphs, direction = 'ltr') {
 }
 
 async function ensureAdminAndEditorTokens(baseUrl) {
+  // R-5 §3: first-register only on a local site, with passwords from the environment.
+  assertLoopbackBaseUrl(baseUrl)
+  ADMIN_PASSWORD = requireEvidencePassword('EVIDENCE_ADMIN_PASSWORD')
+  EDITOR_PASSWORD = requireEvidencePassword('EVIDENCE_EDITOR_PASSWORD')
   await fetch(`${baseUrl}/api/users/first-register`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -90,7 +97,7 @@ async function ensureAdminAndEditorTokens(baseUrl) {
   }).catch(() => null)
 
   const candidates = [
-    { email: 'admin@aljazira.local', password: 'Passw0rd!StrongAdmin2026' },
+    { email: 'admin@aljazira.local', password: ADMIN_PASSWORD },
     { email: ADMIN_EMAIL, password: ADMIN_PASSWORD },
     { email: 'e2e-admin@aljazira.co', password: ADMIN_PASSWORD },
   ]
