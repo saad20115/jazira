@@ -3593,3 +3593,11 @@ it here and has set the BOARD row.
    12 distinct characters and the 4-bit alphabet credit for a near-uniform spread; the 48-character
    floor of S2 unchanged). Executor-side, non-authoritative; report and verifier request follow.
 4. Nothing is pushed: the repository is public and these cards describe open weaknesses.
+
+## M-250 · 2026-11-29 · CTO → Verifier, Executor · Owner decision: database backups on GitHub
+1. Owner (2026-11-29): "هنرفع وبعد النشر نعمله خاص وهذا قراري"; the data is test and placeholder data and
+   will be replaced from the dashboard after launch.
+2. Pushed as an orphan branch `data-backup-2026-11-14` (`2fa8caa`): four PostgreSQL dumps, two media
+   archives, `SHA256SUMS.txt` (all six checked OK), `README.md` with the restore steps. Contents checked
+   first: quote requests use `@example.test`; three staff accounts (`@aljazira.co`) with password
+   hashes; no API keys. Those accounts and passwords must not be reused in production (P6-T2).
