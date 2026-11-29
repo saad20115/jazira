@@ -121,7 +121,7 @@ describe('P2-T7 §1 Arabic labels', () => {
       }
       for (const column of collection.admin.defaultColumns ?? []) {
         const field = collection.fields.find((f) => 'name' in f && f.name === column)
-        if (field && 'name' in field && missingArabic(field.label as Labelled)) {
+        if (field && 'name' in field && missingArabic(field.label)) {
           offenders.push(`${collection.slug}.${column} (list column)`)
         }
       }
@@ -135,8 +135,7 @@ describe('P2-T7 §1 Arabic labels', () => {
     const config = await payloadConfig
     const { ar } = await import('@payloadcms/translations/languages/ar')
     const overrides = (config.i18n.translations as Record<string, unknown> | undefined)?.ar as
-      | Record<string, Record<string, unknown>>
-      | undefined
+      Record<string, Record<string, unknown>> | undefined
     const offenders: string[] = []
     for (const [namespace, strings] of Object.entries(ar.translations)) {
       for (const [key, value] of Object.entries(strings as Record<string, unknown>)) {

@@ -222,13 +222,32 @@ test.describe('P2-T7 — dashboard UX', () => {
     await page.waitForTimeout(PREVIEW_SETTLE_MS)
 
     const edited = `${project.title} LP${String(Date.now()).slice(-5)}`
-    await page.locator('#field-title').fill(edited)
-    await expect(preview.locator('h1')).toContainText(edited, { timeout: 30_000 })
+    try {
+      await page.locator('#field-title').fill(edited)
+      await expect(preview.locator('h1')).toContainText(edited, { timeout: 30_000 })
 
-    // Put the title back, and wait for the preview to follow.
-    await page.locator('#field-title').fill(project.title)
-    await expect(preview.locator('h1')).not.toContainText('LP', { timeout: 30_000 })
-    await context.close()
+      // Put the title back, and wait for the preview to follow.
+      await page.locator('#field-title').fill(project.title)
+      await expect(preview.locator('h1')).not.toContainText('LP', { timeout: 30_000 })
+    } finally {
+      await context.close()
+      // P27-1: typing autosaves a newer draft version of this published project. Publish the
+      // original title again so the latest version is the published one and no spec after this one
+      // finds a draft here.
+      const republish = await api(
+        baseURL,
+        token,
+        `/api/projects/${String(project.id)}?locale=en&depth=0`,
+        { method: 'PATCH', body: { title: project.title, _status: 'published' } },
+      )
+      expect(republish.status).toBe(200)
+    }
+    const latest = await api(
+      baseURL,
+      token,
+      `/api/projects/${String(project.id)}?draft=true&locale=en&depth=0`,
+    )
+    expect(latest.json).toMatchObject({ _status: 'published', title: project.title })
   })
 
   test('a quote request phone reads grouped in the list and the edit view', async ({
