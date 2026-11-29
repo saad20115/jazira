@@ -111,6 +111,29 @@ async function callMultipartUploadApi(
   }
 }
 
+/** The admin edit form's save: multipart with `_payload` and no file part (R1-6). */
+async function callFormPatchApi(
+  apiPath: string,
+  options: { payloadData: Record<string, unknown>; token?: string },
+): Promise<{ status: number; json: Record<string, unknown> }> {
+  const form = new FormData()
+  form.set('_payload', JSON.stringify(options.payloadData))
+  const headers = new Headers()
+  if (options.token) {
+    headers.set('authorization', `JWT ${options.token}`)
+  }
+  const req = new Request(`${BASE_URL}${apiPath}`, { method: 'PATCH', headers, body: form })
+  const res = await patchHandler(req, makeRouteContext(apiPath))
+  const text = await res.text()
+  let json: Record<string, unknown> = {}
+  try {
+    json = JSON.parse(text) as Record<string, unknown>
+  } catch {
+    json = { raw: text }
+  }
+  return { status: res.status, json }
+}
+
 describe('P1-T3 integration suite (Postgres test DB via migrations)', { shuffle: false }, () => {
   let payload: Payload
   let adminToken = ''
@@ -847,5 +870,38 @@ describe('P1-T3 integration suite (Postgres test DB via migrations)', { shuffle:
       },
     })
     expect(jsonUploadBypassAttempt.status).toBe(400)
+
+    // 7. R1-6: the admin edit form saves an alt-text change as multipart `_payload` (no file) that
+    //    repeats the whole stored document, `filename` and `url` included. That edit must save,
+    //    while a changed `filename` or `url` without a file stays refused (A-02).
+    const mediaId = (validUpload.json.doc as { id: number | string }).id
+    const storedMedia = await callJsonApi('GET', `/api/media/${String(mediaId)}`, {
+      token: editorToken,
+    })
+    expect(storedMedia.status).toBe(200)
+    const altEdit = await callFormPatchApi(`/api/media/${String(mediaId)}`, {
+      token: editorToken,
+      payloadData: { ...storedMedia.json, alt: 'نص بديل بعد التعديل' },
+    })
+    expect(altEdit.status).toBe(200)
+    expect((altEdit.json.doc as { alt: string }).alt).toBe('نص بديل بعد التعديل')
+
+    const renameAttempt = await callFormPatchApi(`/api/media/${String(mediaId)}`, {
+      token: editorToken,
+      payloadData: { ...storedMedia.json, alt: 'rename', filename: 'other-file.webp' },
+    })
+    expect(renameAttempt.status).toBe(400)
+    const urlAttempt = await callFormPatchApi(`/api/media/${String(mediaId)}`, {
+      token: editorToken,
+      payloadData: {
+        ...storedMedia.json,
+        alt: 'url swap',
+        url: 'http://127.0.0.1:9999/ssrf-attempt.jpg',
+      },
+    })
+    expect(urlAttempt.status).toBe(400)
+    const mediaAfter = await payload.findByID({ collection: 'media', id: mediaId, depth: 0 })
+    expect(mediaAfter.filename).toBe(doc.filename)
+    expect(mediaAfter.alt).toBe('نص بديل بعد التعديل')
   })
 })
