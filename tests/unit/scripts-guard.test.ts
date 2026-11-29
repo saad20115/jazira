@@ -252,6 +252,30 @@ describe('scripts/check-citations.mjs mechanical citation checker (P2-T8 R-13)',
 })
 
 describe('scripts/check-client-bundle-sentinels.mjs, scripts/generate-tokens.mjs, & scripts/evidence/p3-t1-evidence.mjs (P3-T1 §9, R-4, R-14)', () => {
+  it('R-5 §5: the sentinel list holds the values the source really uses, not stale copies', () => {
+    const envSource = fs.readFileSync(path.join(process.cwd(), 'src', 'env.ts'), 'utf8')
+    const fallbackBlock =
+      /const BUILD_PHASE_FALLBACK_ENV[^{]*\{([\s\S]*?)\n\}/.exec(envSource)?.[1] ?? ''
+    const fallbackSecrets = [
+      /PAYLOAD_SECRET: '([^']+)'/.exec(fallbackBlock)?.[1],
+      /IP_HASH_SALT: '([^']+)'/.exec(fallbackBlock)?.[1],
+    ]
+    for (const secret of fallbackSecrets) {
+      expect(secret).toBeTruthy()
+      expect(FORBIDDEN_CLIENT_BUNDLE_SENTINELS).toContain(secret)
+    }
+    const p4t2Source = fs.readFileSync(path.join(process.cwd(), 'src', 'seed', 'p4-t2.ts'), 'utf8')
+    const p4t2Sentinel = /P4_T2_SEED_SERVER_ONLY_SENTINEL =\s*'([^']+)'/.exec(p4t2Source)?.[1]
+    expect(p4t2Sentinel).toBe('__ALJAZIRA_SERVER_ONLY_MODULE_SENTINEL_S4_P4_T2_SEED__')
+    expect(FORBIDDEN_CLIENT_BUNDLE_SENTINELS).toContain(p4t2Sentinel)
+    for (const stale of [
+      'build-phase-only-ephemeral-payload-secret-not-used-at-runtime-0001',
+      '__ALJAZIRA_SERVER_ONLY_MODULE_SENTINEL_S4_P4_T2__',
+    ]) {
+      expect(FORBIDDEN_CLIENT_BUNDLE_SENTINELS).not.toContain(stale)
+    }
+  })
+
   it('scanDirectoryForSentinels detects server sentinels, library markers, and Payload runtime markers in .next/static chunks (P3-T1 §9, R-4)', () => {
     expect(FORBIDDEN_CLIENT_BUNDLE_SENTINELS).toContain(CMS_CLIENT_SERVER_ONLY_SENTINEL)
 
@@ -268,7 +292,7 @@ describe('scripts/check-client-bundle-sentinels.mjs, scripts/generate-tokens.mjs
 
       fs.writeFileSync(
         path.join(chunksDir, 'leaked.js'),
-        `const a = "${FORBIDDEN_CLIENT_BUNDLE_SENTINELS[3]}"; const b = "${FORBIDDEN_SERVER_LIBRARY_MARKERS[2]}"; const c = { f() { ${FORBIDDEN_FRONTEND_PAYLOAD_RUNTIME_MARKERS[0]}=!0 } };\n`,
+        `const a = "__ALJAZIRA_SERVER_ONLY_MODULE_SENTINEL_S4_API_ERROR__"; const b = "${FORBIDDEN_SERVER_LIBRARY_MARKERS[2]}"; const c = { f() { ${FORBIDDEN_FRONTEND_PAYLOAD_RUNTIME_MARKERS[0]}=!0 } };\n`,
         'utf8',
       )
       const hits = scanDirectoryForSentinels(tmpDir)
