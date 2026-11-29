@@ -4,8 +4,11 @@ import { unstable_cache } from 'next/cache'
 import { draftMode, headers } from 'next/headers'
 import { getPayload, type Payload, type Where } from 'payload'
 
+import { env } from '@/env'
 import type { Config } from '@/payload-types'
 import configPromise from '@payload-config'
+
+import { CMS_CACHE_MAX_AGE_SECONDS, cmsCacheScope } from './cacheScope'
 
 export const CMS_CLIENT_SERVER_ONLY_SENTINEL =
   '__ALJAZIRA_SERVER_ONLY_MODULE_SENTINEL_S4_CMS_CLIENT__'
@@ -211,7 +214,11 @@ export function withCmsCache<TResult>(
   keyParts: string[],
   tags: string[],
 ): () => Promise<TResult> {
-  const cachedFn = unstable_cache(fn, keyParts, { tags })
+  // P10-2: scoped to the database it reads from, with a bounded lifetime (see ./cacheScope.ts).
+  const cachedFn = unstable_cache(fn, [cmsCacheScope(env.DATABASE_URL), ...keyParts], {
+    revalidate: CMS_CACHE_MAX_AGE_SECONDS,
+    tags,
+  })
   return async () => {
     try {
       return await cachedFn()
