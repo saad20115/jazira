@@ -53,7 +53,7 @@ watch the channel.
 | R-2 | Honest tests: proof harness, e2e on the production build, behaviour over source-text | TODO | 0 | 2026-10-25 | CTO |
 | R-3 | Front-end refactor (zero visual change) + front-end fixes | TODO | 0 | 2026-10-25 | CTO |
 | R-4 | Back-end and tooling refactor | TODO | 0 | 2026-10-25 | CTO |
-| R-5 | Launch blockers from the external review: 3D after an in-site link, scheduled publish, evidence scripts, Next.js 16.4.5 (launch plan, owner 2026-11-29) | TODO | 0 | 2026-11-29 | CTO |
+| R-5 | Launch blockers from the external review: 3D after an in-site link, scheduled publish, evidence scripts, Next.js 16.4.5 (launch plan, owner 2026-11-29) | IN_PROGRESS | 1 | 2026-11-29 | CTO (code `6f54e8e` on `r-5-launch-blockers`; build and e2e wait for the verifier run) |
 | INT-1 | Merge every accepted branch into `main`, full verifier run with Lighthouse on a clean machine or CI | TODO | 0 | 2026-11-29 | CTO |
 
 ## Notes from CTO
