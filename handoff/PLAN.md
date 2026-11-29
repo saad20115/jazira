@@ -8,6 +8,26 @@ read the current card when you start a task.
 Design source: Figma `tD3pU1vtvSr8akTMJPFLkA`, exported offline in `design/` (see
 `design/INDEX.md`). Design rules and gap decisions: `docs/05-design.md` §"CTO decisions".
 
+## Launch plan — 2026-11-29 (owner approved: "Approve and start")
+Source: the verifier reviews in `handoff/reviews/`, and the external review of `owner-latest`
+(2026-11-19), checked item by item by the CTO on 2026-11-29 (M-249). This order overrides the older
+orders below. Every task: CTO executes, the independent verifier checks, the owner accepts.
+1. **Finish the open work:** R-1 (fixed, to verify), P3-T10, P2-T7, P3-T5 (speed gates on a quiet
+   machine or CI; v023c waits for the owner).
+2. **R-5** — launch blockers from the external review.
+3. **P5-T4** (real attachments; card waits for the owner's limits) and **P5-T5** (quote form fixes).
+4. Pages, accessibility and Arabic fixes, folded into P3-T10 where they are its findings, the rest
+   into **R-3** (fixes only; the zero-change restructure waits for the owner's decision).
+5. **P2-T10** — dashboard fixes.
+6. **R-2** — honest tests and CI.
+7. **INT-1** — merge every accepted branch into `main`, one build, a full verifier run with
+   Lighthouse on a clean machine or CI.
+8. **P6-T1** — production packaging, local only.
+9. **P6-T2** (hard stop, owner approval in session) → **P7-T1**, **P7-T2**. The repository becomes
+   private at production (owner, 2026-11-14).
+Owner decisions still open: privacy text, attachment limits, v023c, gold link colour (R-3 Q1), form
+defaults, R-3/R-4 restructure timing, DB dumps to GitHub (CTO advises no), P6-T2 prerequisites.
+
 ## Execution order — revised 2026-10-23 (owner: "build the whole site design and wire it to the dashboard")
 The site is now the priority. Work **in this order** (it overrides the table order below):
 1. P2-T4 (round 3 fixes) → P2-T5 → P2-T6 → P2-T8 → **P2-T9** → CTO posts "merge phase 2".

@@ -3569,3 +3569,27 @@ it here and has set the BOARD row.
    glass extras, `795539d` no added lighting at rest (owner), `d123642` falloff from the surface normal, `cdad409`
    window map one mip softer. The owner still sees a shimmer at the top while the model moves; the model-side fix
    (v023c without the 0.6 m slits) waits for his word. Executor-side, non-authoritative; no verifier run yet.
+
+## M-249 · 2026-11-29 · CTO → Verifier, Executor · External review checked; launch plan approved by the owner
+1. **External review of `owner-latest` (2026-11-19)**, checked item by item against the code and the
+   running site (port 3352) by the CTO and two read-only sub-checks:
+   - Confirmed live: the live 3D card fails after an in-site link to Home (the CSP with
+     `'wasm-unsafe-eval'` is per document; violation `script-src wasm-eval`, fallback `load-error`).
+   - Confirmed by code: scheduled publish never revalidates (job outside a request; error swallowed;
+     autoRun off in production by default); the p4 evidence scripts wipe the `.env` database with no
+     guard; `src/p3-t5-worker-csp.test.ts` fails on `owner-latest` (test selects too broadly after the
+     merge); the bundle sentinel check looks for stale strings; `materials.notes` is public via the API;
+     the dashboard "Scheduled publishes" card never shows (`payload-jobs` read is false).
+   - Overstated or by decision: SMTP (STARTTLS is opportunistic; `requireTLS` still advised),
+     Turnstile (off and documented), rate-limit cleanup (on submit, not every request), prefetch CSP
+     bypass (stock Next recipe), password list and public media (per spec), phone 3D preload and idle
+     turntable (O-9), Figma card images (owner 2026-11-08), retention switch (P5-T2).
+   - The review missed R1-6 and P10-1.
+2. **Owner approved the launch plan** ("Approve and start"): `handoff/PLAN.md` §"Launch plan". New
+   cards: `R-5`, `P5-T5`, `P2-T10`, `INT-1`. P5-T4's card waits for the owner's attachment limits.
+3. **R-1 round 3** in progress on `r-1-safety`: `7b92256` R1-6 (a metadata edit from the admin form
+   saves; a changed `filename`/`url` without a file and a bulk update stay refused; tests on the real
+   multipart `_payload` path for media and videos, failing on `0b325e5`), `6402269` R1-7 (hex secrets:
+   12 distinct characters and the 4-bit alphabet credit for a near-uniform spread; the 48-character
+   floor of S2 unchanged). Executor-side, non-authoritative; report and verifier request follow.
+4. Nothing is pushed: the repository is public and these cards describe open weaknesses.

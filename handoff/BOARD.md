@@ -21,6 +21,7 @@ watch the channel.
 | P2-T7 | Dashboard UX & Live Preview — CTO executing (owner 2026-11-11 "ابدء التنظيم"), worktree `D:/jazira-p2t7`, branch `p2-t7-dashboard-ux` (stacked on `phase-5-quotes`) | CHANGES_REQUESTED | 1 | 2026-11-12 | CTO (verifier M-244: P27-1 major, P27-2 minor, R1-6 inherited) |
 | P2-T8 | Access test suite, migrations, phase-2 report | ACCEPTED | 3 | 2026-10-23 | CTO |
 | P2-T9 | Login enumeration hardening (timing + locked message) | ACCEPTED | 1 | 2026-10-23 | CTO |
+| P2-T10 | Dashboard fixes from the external review (launch plan, owner 2026-11-29) | TODO | 0 | 2026-11-29 | CTO |
 | P3-T1 | Frontend foundations, i18n, CSP | ACCEPTED | 3 | 2026-10-24 | CTO |
 | P3-T2 | Shell & primitives + styleguide | ACCEPTED | 4 | 2026-10-24 | CTO |
 | P3-T3 | Cards & motion components | ACCEPTED | 3 | 2026-10-24 | CTO |
@@ -42,15 +43,18 @@ watch the channel.
 | P5-T1 | Quote handler + anti-abuse + email — CTO executing (owner 2026-11-10), worktree `D:\jazira-p5t1`, branch `phase-5-quotes` | ACCEPTED | 1 | 2026-11-12 | Owner (verifier ACCEPT) |
 | P5-T2 | Email job, staff workflow, CSV export, retention — CTO executing, same worktree and branch as P5-T1 | ACCEPTED | 1 | 2026-11-12 | Owner (verifier ACCEPT) |
 | P5-T4 | Quote form attachments: real file upload (owner 2026-11-11 "يرفع ملفات") — card not written yet | TODO | 0 | 2026-11-11 | CTO |
+| P5-T5 | Quote form fixes from the external review (launch plan, owner 2026-11-29) | TODO | 0 | 2026-11-29 | CTO |
 | P5-T3 | CANCELLED — Odoo integration removed (owner 2026-10-23) | DEFERRED | 0 | 2026-10-21 | CTO |
 | P6-T1 | Production packaging (local only) | TODO | 0 | 2026-10-21 | CTO |
 | P6-T2 | HARD STOP — VPS deployment | DEFERRED | 0 | 2026-10-21 | CTO |
 | P7-T1 | Arabic editor guide | TODO | 0 | 2026-10-21 | CTO |
 | P7-T2 | Operations runbook, final report | TODO | 0 | 2026-10-21 | CTO |
-| R-1 | Safety fixes from the 2026-10-25 audit — worktree `D:\jazira-r1`, branch `r-1-safety` | CHANGES_REQUESTED | 2 | 2026-11-12 | CTO (verifier M-242: R1-6 blocker, R1-7 minor) |
+| R-1 | Safety fixes from the 2026-10-25 audit — worktree `D:\jazira-r1`, branch `r-1-safety` | IN_PROGRESS | 3 | 2026-11-29 | CTO (round 3: R1-6 and R1-7 fixed, `7b92256` and `6402269`; report next) |
 | R-2 | Honest tests: proof harness, e2e on the production build, behaviour over source-text | TODO | 0 | 2026-10-25 | CTO |
 | R-3 | Front-end refactor (zero visual change) + front-end fixes | TODO | 0 | 2026-10-25 | CTO |
 | R-4 | Back-end and tooling refactor | TODO | 0 | 2026-10-25 | CTO |
+| R-5 | Launch blockers from the external review: 3D after an in-site link, scheduled publish, evidence scripts, Next.js 16.4.5 (launch plan, owner 2026-11-29) | TODO | 0 | 2026-11-29 | CTO |
+| INT-1 | Merge every accepted branch into `main`, full verifier run with Lighthouse on a clean machine or CI | TODO | 0 | 2026-11-29 | CTO |
 
 ## Notes from CTO
 - 2026-10-21: `_payload-reference/payload-main/` is **Payload 4.0.0-beta.3**, not 3.91.0. Do not
