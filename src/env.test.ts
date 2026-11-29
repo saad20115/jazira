@@ -1,3 +1,4 @@
+import crypto from 'crypto'
 import os from 'os'
 import path from 'path'
 import { describe, expect, it } from 'vitest'
@@ -292,6 +293,43 @@ describe('parseEnv (S1, S2)', () => {
         DATABASE_URL: 'postgresql://aljazira_pg_super:strong_pass@127.0.0.1:5434/aljazira_dev',
       }),
     ).toThrow(/DATABASE_URL[\s\S]*superuser/i)
+  })
+
+  it('accepts every real random secret of 32+ bytes the docs recommend, hex or base64 (R1-7)', () => {
+    const refused: string[] = []
+    const formats = [
+      ['hex-32', () => crypto.randomBytes(32).toString('hex')],
+      ['hex-48', () => crypto.randomBytes(48).toString('hex')],
+      ['base64-48', () => crypto.randomBytes(48).toString('base64')],
+    ] as const
+    for (let i = 0; i < 500; i += 1) {
+      for (const [format, generate] of formats) {
+        try {
+          parseEnv({ ...createValidRawEnv(), PAYLOAD_SECRET: generate(), IP_HASH_SALT: generate() })
+        } catch {
+          refused.push(format)
+        }
+      }
+    }
+    expect(refused).toEqual([])
+
+    // The 48-character floor (docs/03-security.md S2) still refuses base64 of 32 bytes (44 chars).
+    expect(() =>
+      parseEnv({
+        ...createValidRawEnv(),
+        PAYLOAD_SECRET: crypto.randomBytes(32).toString('base64'),
+      }),
+    ).toThrow(/PAYLOAD_SECRET[\s\S]*48 characters/i)
+
+    // Hex is credited its 4 bits per character only for a near-uniform spread: a long, skewed
+    // hex string stays refused.
+    expect(() =>
+      parseEnv({
+        ...createValidRawEnv(),
+        // 64 hex chars, 16 distinct, no run or period, but four characters fill 80 % of it.
+        PAYLOAD_SECRET: '0a1b0a1b0a1b0a1b01ab01ab01ab01aba0b1a0b1a0b10b1a23456789cdef10ba',
+      }),
+    ).toThrow(/PAYLOAD_SECRET[\s\S]*entropy/i)
   })
 
   it('requires SMTP_HOST and SMTP_PORT in production instead of silently falling back to 127.0.0.1:1025 (A-09)', () => {

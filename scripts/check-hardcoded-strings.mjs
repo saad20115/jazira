@@ -6,6 +6,9 @@
 //   - English JSX text of three or more words;
 //   - English string literals of three or more words passed to text props
 //     (aria-label, alt, title, placeholder, label, children).
+// P10-5: this is a simple, per-file text scan, not a data-flow check. A sentence stored in a
+// constant and rendered through a variable (`const t = 'Three word text'; <p>{t}</p>`) is NOT
+// found. Review catches those; the ESLint rule in eslint-rules/ covers JSX literals only, too.
 // Usage: node scripts/check-hardcoded-strings.mjs   (exit 1 on any finding)
 import fs from 'node:fs'
 import path from 'node:path'

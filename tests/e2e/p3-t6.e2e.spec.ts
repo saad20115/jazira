@@ -128,6 +128,16 @@ test.describe('P3-T6 — Services Page, Service Detail, PageHeader & ApprovedMat
         )
       }
     }
+    // P10-2: the restore itself is checked, so a page left at 404 fails here, not in a later spec.
+    if (origGcStatus === 'published') {
+      await expect
+        .poll(
+          async () =>
+            (await page.request.get(`${resolvedBase}/en/services/general-contracting`)).status(),
+          { timeout: 15_000 },
+        )
+        .toBe(200)
+    }
   })
 
   test('renders /en/services, /ar/services, and /en/services/[slug] with 73 materials, keyboard-accessible tablist, search filter, and responsive mobile cards', async ({

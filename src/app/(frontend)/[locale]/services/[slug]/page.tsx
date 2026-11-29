@@ -69,7 +69,8 @@ export async function generateMetadata({ params }: ServiceDetailPageProps): Prom
     resolveMediaAsset(site?.defaultSeo?.image, service.title, 'og')
 
   return {
-    title,
+    // P10-4: `title` already ends with the company name, so the layout template must not add it again.
+    title: { absolute: title },
     description,
     alternates: {
       canonical: `/${locale}/services/${service.slug}`,

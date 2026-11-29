@@ -7,6 +7,7 @@ import {
   type Field,
   type GlobalConfig,
   type GlobalSlug,
+  type PayloadRequest,
   type SanitizedCollectionConfig,
   type SanitizedGlobalConfig,
   ValidationError,
@@ -43,6 +44,52 @@ function hasForbiddenUploadSourceFields(candidate: unknown): boolean {
   return record.url !== undefined || record.filename !== undefined
 }
 
+const UPLOAD_SOURCE_KEYS = ['filename', 'url'] as const
+
+/**
+ * R1-6: the admin edit form sends the stored `filename` and `url` back in `_payload` with every
+ * metadata edit (alt text, focal point, title). An update without a file may carry those two keys
+ * only when they equal the stored document of that one id; any other value is an upload-source
+ * change and stays refused (A-02). A bulk update (`where`, no id) is always refused.
+ */
+export async function carriesOnlyStoredUploadSource(
+  args: unknown,
+  req: PayloadRequest,
+): Promise<boolean> {
+  const { collection, data, id } = (args ?? {}) as {
+    collection?: { config?: { slug?: unknown } }
+    data?: unknown
+    id?: unknown
+  }
+  const slug = collection?.config?.slug
+  if ((typeof id !== 'number' && typeof id !== 'string') || typeof slug !== 'string') {
+    return false
+  }
+  const stored = (await req.payload.findByID({
+    collection: slug as CollectionSlug,
+    depth: 0,
+    disableErrors: true,
+    id,
+    overrideAccess: true,
+    req,
+  })) as Record<string, unknown> | null
+  if (!stored) {
+    return false
+  }
+  for (const candidate of [data, req.data]) {
+    if (!candidate || typeof candidate !== 'object') {
+      continue
+    }
+    const record = candidate as Record<string, unknown>
+    for (const key of UPLOAD_SOURCE_KEYS) {
+      if (record[key] !== undefined && record[key] !== stored[key]) {
+        return false
+      }
+    }
+  }
+  return true
+}
+
 const validateUploadBeforeOperation: CollectionBeforeOperationHook = async (rawArg) => {
   const { args, operation, req } = rawArg as ActiveBeforeOperationArg
   if (operation === 'create') {
@@ -61,8 +108,9 @@ const validateUploadBeforeOperation: CollectionBeforeOperationHook = async (rawA
     if (req.file) {
       await validateAndSanitizeMediaFile(req.file)
     } else if (
-      hasForbiddenUploadSourceFields((args as { data?: unknown }).data) ||
-      hasForbiddenUploadSourceFields(req.data)
+      (hasForbiddenUploadSourceFields((args as { data?: unknown }).data) ||
+        hasForbiddenUploadSourceFields(req.data)) &&
+      !(await carriesOnlyStoredUploadSource(args, req))
     ) {
       throw new ValidationError({
         errors: [
