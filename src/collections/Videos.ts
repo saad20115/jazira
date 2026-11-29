@@ -282,6 +282,16 @@ export const Videos: CollectionConfig = withImmutableCreatedAt({
     handlers: [createSafeUploadFileHandler(env.VIDEOS_DIR)],
   },
   fields: [
+    // P27-2: Payload's own upload field shows as a list column (defaultColumns) with an English-only
+    // label; this entry only adds the Arabic label (Payload merges it into its base field).
+    {
+      name: 'mimeType',
+      type: 'text',
+      label: {
+        ar: 'نوع الملف',
+        en: 'MIME Type',
+      },
+    },
     {
       name: 'title',
       type: 'text',

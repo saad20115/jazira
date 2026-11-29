@@ -92,6 +92,14 @@ const config = buildConfig({
     // English stays the fallback (owner decision 2026-10-24, pinned by the P3-T12 tests). A browser
     // set to Arabic gets the Arabic dashboard, and the header switch (P2-T7 §1) changes it for anyone.
     fallbackLanguage: 'en',
+    // P27-2: Payload 3.91 ships this one Arabic admin string untranslated (the block row toggle).
+    translations: {
+      ar: {
+        fields: {
+          toggleBlock: 'إظهار أو إخفاء الكتلة',
+        },
+      },
+    },
   },
   localization: {
     locales: [
