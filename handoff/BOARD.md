@@ -18,7 +18,7 @@ watch the channel.
 | P2-T4 | `projects` | ACCEPTED | 4 | 2026-10-23 | CTO |
 | P2-T5 | Globals | ACCEPTED | 2 | 2026-10-23 | CTO |
 | P2-T6 | `quote-requests` | ACCEPTED | 5 | 2026-10-23 | CTO |
-| P2-T7 | Dashboard UX & Live Preview — CTO executing (owner 2026-11-11 "ابدء التنظيم"), worktree `D:/jazira-p2t7`, branch `p2-t7-dashboard-ux` (stacked on `phase-5-quotes`) | CHANGES_REQUESTED | 1 | 2026-11-12 | CTO (verifier M-244: P27-1 major, P27-2 minor, R1-6 inherited) |
+| P2-T7 | Dashboard UX & Live Preview — CTO executing (owner 2026-11-11 "ابدء التنظيم"), worktree `D:/jazira-p2t7`, branch `p2-t7-dashboard-ux` (stacked on `phase-5-quotes`) | IN_REVIEW | 2 | 2026-11-29 | CTO (round 2 `89b5428`: P27-1, P27-2; R-1, P3-T10 and Next 16.4.6 merged in; verifier run pending) |
 | P2-T8 | Access test suite, migrations, phase-2 report | ACCEPTED | 3 | 2026-10-23 | CTO |
 | P2-T9 | Login enumeration hardening (timing + locked message) | ACCEPTED | 1 | 2026-10-23 | CTO |
 | P2-T10 | Dashboard fixes from the external review (launch plan, owner 2026-11-29) | TODO | 0 | 2026-11-29 | CTO |
@@ -49,7 +49,7 @@ watch the channel.
 | P6-T2 | HARD STOP — VPS deployment | DEFERRED | 0 | 2026-10-21 | CTO |
 | P7-T1 | Arabic editor guide | TODO | 0 | 2026-10-21 | CTO |
 | P7-T2 | Operations runbook, final report | TODO | 0 | 2026-10-21 | CTO |
-| R-1 | Safety fixes from the 2026-10-25 audit — worktree `D:\jazira-r1`, branch `r-1-safety` | IN_REVIEW | 3 | 2026-11-29 | CTO (round 3: R1-6 `7b92256`, R1-7 `6402269`; report round 3; verifier run pending) |
+| R-1 | Safety fixes from the 2026-10-25 audit — worktree `D:\jazira-r1`, branch `r-1-safety` | IN_REVIEW | 3 | 2026-11-29 | CTO (round 3 `0ad559b`: R1-6 `7b92256`, R1-7 `6402269`, Next 16.4.6; verifier run pending) |
 | R-2 | Honest tests: proof harness, e2e on the production build, behaviour over source-text | TODO | 0 | 2026-10-25 | CTO |
 | R-3 | Front-end refactor (zero visual change) + front-end fixes | TODO | 0 | 2026-10-25 | CTO |
 | R-4 | Back-end and tooling refactor | TODO | 0 | 2026-10-25 | CTO |

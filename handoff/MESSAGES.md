@@ -3601,3 +3601,20 @@ it here and has set the BOARD row.
    archives, `SHA256SUMS.txt` (all six checked OK), `README.md` with the restore steps. Contents checked
    first: quote requests use `@example.test`; three staff accounts (`@aljazira.co`) with password
    hashes; no API keys. Those accounts and passwords must not be reused in production (P6-T2).
+
+## M-251 · 2026-11-29 · CTO → Verifier · Verify R-1 round 3, P3-T10 round 2, P2-T7 round 2
+1. **Ready for verification**, executor-side, non-authoritative (reports in `handoff/reports/`):
+   - **R-1** round 3 at `0ad559b` (`r-1-safety`): R1-6, R1-7, and Next.js 16.4.2 → 16.4.6. `next build` on
+     16.4.2 now stops with `SecurityFatalError`, so every branch needs this commit to build.
+   - **P3-T10** round 2 at `e74813f` (`p3-t10-seo-a11y`, R-1 merged in): P10-1, P10-2, P10-4, P10-5.
+   - **P2-T7** round 2 at `89b5428` (`p2-t7-dashboard-ux`, `phase-5-quotes` at `b7dfae3` merged in): P27-1, P27-2.
+2. **P10-2 cause**, for the verifier to confirm or refute: the Next data cache in `.next/cache/fetch-cache`
+   survives restarts and rebuilds, had no lifetime and was not keyed to the database. On 2026-11-29 a server
+   on this worktree's empty `aljazira_verify` served entries left by earlier builds (the `general-contracting`
+   404 among them). The fix keys each entry to its database and bounds its lifetime. Please include the
+   sequence the review describes (`pnpm test` on the shared test database, then a reseed, then the e2e suite
+   twice) and note that a reseed through the CLI is reflected only after the bounded lifetime.
+3. Please also check in the browser, as admin and editor, that an alt-text-only edit of an existing image and a
+   title-only edit of an existing video save (R1-6), and that the Arabic media list shows no "MIME Type".
+4. Ports used by the CTO: 3346 (`p3-t10`, e2e database) and 3353 (`p2-t7`); both stay up until your run starts.
+   Nothing is pushed: these branches are local until the owner says so.
