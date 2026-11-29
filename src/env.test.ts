@@ -330,6 +330,21 @@ describe('parseEnv (S1, S2)', () => {
     ).toThrow(/PAYLOAD_SECRET[\s\S]*entropy/i)
   })
 
+  it('JOBS_CRON_SECRET is optional, and when set it is a strong secret of its own (R-5 §2)', () => {
+    expect(parseEnv(createValidRawEnv()).JOBS_CRON_SECRET).toBeUndefined()
+    const cronSecret = crypto.randomBytes(48).toString('base64')
+    expect(
+      parseEnv({ ...createValidRawEnv(), JOBS_CRON_SECRET: cronSecret }).JOBS_CRON_SECRET,
+    ).toBe(cronSecret)
+    expect(() => parseEnv({ ...createValidRawEnv(), JOBS_CRON_SECRET: 'cron' })).toThrow(
+      /JOBS_CRON_SECRET/,
+    )
+    const raw = createValidRawEnv()
+    expect(() => parseEnv({ ...raw, JOBS_CRON_SECRET: raw.PAYLOAD_SECRET })).toThrow(
+      /JOBS_CRON_SECRET must differ/,
+    )
+  })
+
   it('requires SMTP_HOST and SMTP_PORT in production instead of silently falling back to 127.0.0.1:1025 (A-09)', () => {
     expect(() =>
       parseEnv({

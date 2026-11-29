@@ -30,6 +30,7 @@ import {
   ServicesPage,
   SiteSettings,
 } from './globals'
+import { canRunJobs } from './jobs/runAccess'
 import { shouldAutoRunJobs } from './jobs/shouldAutoRun'
 import { ensurePublicErrorMessageAfterError } from './security/apiError'
 import { buildNonBlockingEmailAdapter } from './security/emailAdapter'
@@ -120,7 +121,8 @@ export default buildConfig({
   email: buildNonBlockingEmailAdapter(),
   jobs: {
     access: {
-      run: isAdminJobAccess,
+      // R-5 §2: admin, or the server cron with JOBS_CRON_SECRET (see src/jobs/runAccess.ts).
+      run: canRunJobs,
       queue: isAdminJobAccess,
       cancel: isAdminJobAccess,
     },

@@ -129,7 +129,7 @@ function isSuperuserDbRoleInUri(connectionUri: string): boolean {
   }
 }
 
-function secretFieldSchema(varName: 'PAYLOAD_SECRET' | 'IP_HASH_SALT') {
+function secretFieldSchema(varName: 'PAYLOAD_SECRET' | 'IP_HASH_SALT' | 'JOBS_CRON_SECRET') {
   return z
     .string({
       error: `${varName} is required. Generate one with: openssl rand -base64 48`,
@@ -250,6 +250,9 @@ const envSchema = z
     VIDEOS_DIR: storageDirSchema('VIDEOS_DIR'),
     UPLOAD_TMP_DIR: storageDirSchema('UPLOAD_TMP_DIR'),
     PAYLOAD_JOBS_AUTORUN: jobsAutoRunSchema,
+    // R-5 §2: optional bearer secret for a cron that calls GET /api/payload-jobs/run, so jobs such as
+    // schedulePublish run inside a Next request, where revalidateTag reaches the cache.
+    JOBS_CRON_SECRET: secretFieldSchema('JOBS_CRON_SECRET').optional(),
     SMTP_HOST: smtpHostSchema,
     SMTP_PORT: smtpPortSchema,
   })
@@ -258,6 +261,17 @@ const envSchema = z
     message:
       'IP_HASH_SALT and PAYLOAD_SECRET must differ from each other. Generate a separate secret with: openssl rand -base64 48',
   })
+  .refine(
+    (data) =>
+      data.JOBS_CRON_SECRET === undefined ||
+      (data.JOBS_CRON_SECRET !== data.PAYLOAD_SECRET &&
+        data.JOBS_CRON_SECRET !== data.IP_HASH_SALT),
+    {
+      path: ['JOBS_CRON_SECRET'],
+      message:
+        'JOBS_CRON_SECRET must differ from PAYLOAD_SECRET and IP_HASH_SALT. Generate a separate secret with: openssl rand -base64 48',
+    },
+  )
   .refine(
     (data) =>
       !isSameOrSubdirectory(data.MEDIA_DIR, data.VIDEOS_DIR) &&
@@ -313,6 +327,7 @@ export function parseEnv(rawEnv: Record<string, string | undefined>): Env {
       : isProductionRuntime
         ? undefined
         : 'true',
+    JOBS_CRON_SECRET: rawEnv.JOBS_CRON_SECRET?.trim() ? rawEnv.JOBS_CRON_SECRET : undefined,
     SMTP_HOST: rawSmtpHost ? rawSmtpHost : isProductionRuntime ? undefined : '127.0.0.1',
     SMTP_PORT: rawSmtpPort ? rawSmtpPort : isProductionRuntime ? undefined : '1025',
   })
