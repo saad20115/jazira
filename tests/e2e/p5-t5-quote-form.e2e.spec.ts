@@ -221,8 +221,15 @@ for (const locale of LOCALES) {
         await page.setExtraHTTPHeaders({ 'x-real-ip': nextIp(viewport.width) })
         const email = uniqueEmail('stale-token', locale, viewport.width)
         let startCalls = 0
+        // The order of the form's server-action calls: a start-token fetch or the send itself.
+        const actionCalls: ('start' | 'send')[] = []
         page.on('request', (request) => {
-          if (isStartActionRequest(request)) startCalls += 1
+          if (isStartActionRequest(request)) {
+            startCalls += 1
+            actionCalls.push('start')
+          } else if (request.method() === 'POST' && 'next-action' in request.headers()) {
+            actionCalls.push('send')
+          }
         })
         await page.clock.install()
         await page.goto(`/${locale}/contact`, { waitUntil: 'networkidle' })
@@ -235,7 +242,13 @@ for (const locale of LOCALES) {
         await expect(page.locator('[data-component="message-sent-dialog"]')).toBeVisible({
           timeout: 15_000,
         })
-        expect(startCalls).toBe(2)
+        // Exactly one new token is fetched between the page's first fetch and the send. After the
+        // success the form resets and fetches another (item 2); that call follows the send.
+        expect(actionCalls.slice(0, actionCalls.indexOf('send') + 1)).toEqual([
+          'start',
+          'start',
+          'send',
+        ])
         expect(await findQuotes(baseURL, token, email)).toHaveLength(1)
       })
 
