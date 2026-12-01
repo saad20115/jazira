@@ -8,6 +8,7 @@ import {
   createRevalidateAfterDeleteHook,
 } from '../hooks/revalidate'
 import { createPublicAPIError } from '../security/apiError'
+import { uniqueTextBeforeDuplicate } from './_shared/duplicateUnique'
 import { withImmutableCreatedAt } from './_shared/immutableTimestamps'
 
 const preventBrandDeletionWhenUsedByMaterials: CollectionBeforeDeleteHook = async ({ id, req }) => {
@@ -94,6 +95,10 @@ export const Brands: CollectionConfig = withImmutableCreatedAt({
       unique: true,
       index: true,
       maxLength: 160,
+      // P2-T10 §8: each copy gets the next free "<name> - Copy n".
+      hooks: {
+        beforeDuplicate: [uniqueTextBeforeDuplicate('brands', 'name', 160)],
+      },
       label: {
         ar: 'اسم العلامة التجارية',
         en: 'Brand Name',
