@@ -29,12 +29,14 @@ import {
   REVALIDATE_LOCALES as tagsRevalidateLocales,
 } from '@/lib/cms/tags'
 import {
+  AUTORUN_REVALIDATION_SKIPPED,
   buildCollectionTags,
   buildGlobalTags,
   captureMainPublishedDocBeforeChange,
   createRevalidateAfterChangeHook,
   createRevalidateAfterDeleteHook,
   createRevalidateGlobalAfterChangeHook,
+  markJobsAutoRunActive,
   REVALIDATE_LOCALES,
 } from './revalidate'
 
@@ -399,6 +401,41 @@ describe('revalidate hooks & tag builders', () => {
 
     expect(res2).toBe(doc)
     expect(warnSpy).toHaveBeenCalled()
+  })
+
+  it('logs every revalidation skipped outside a request when this process runs jobs.autoRun (R-5 §2)', async () => {
+    const warnSpy = vi.fn()
+    const doc: SampleDoc = { id: 1, slug: 'sofitel-makkah-hotel', _status: 'published' }
+    const afterChange = createRevalidateAfterChangeHook<SampleDoc>({ routePrefix: '/projects' })
+    mockRevalidateTag.mockImplementation(() => {
+      throw new Error('Invariant: static generation store missing in revalidateTag')
+    })
+    mockRevalidatePath.mockImplementation(() => {
+      throw new Error('Invariant: static generation store missing in revalidatePath')
+    })
+
+    markJobsAutoRunActive()
+    try {
+      await afterChange({
+        collection: { slug: 'projects' },
+        context: {},
+        data: doc,
+        doc,
+        operation: 'update',
+        previousDoc: { ...doc, _status: 'draft' },
+        req: { payload: { logger: { warn: warnSpy } } },
+      } as unknown as Parameters<CollectionAfterChangeHook<SampleDoc>>[0])
+    } finally {
+      markJobsAutoRunActive(false)
+    }
+
+    expect(mockRevalidateTag).toHaveBeenCalled()
+    expect(warnSpy).toHaveBeenCalledTimes(
+      mockRevalidateTag.mock.calls.length + mockRevalidatePath.mock.calls.length,
+    )
+    for (const [, message] of warnSpy.mock.calls) {
+      expect(message).toBe(AUTORUN_REVALIDATION_SKIPPED)
+    }
   })
 
   it('skips revalidation when context.disableRevalidate is true (R-5)', async () => {

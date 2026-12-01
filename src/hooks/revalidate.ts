@@ -37,13 +37,44 @@ export function isOutsideNextRuntimeError(err: unknown): boolean {
   )
 }
 
+/**
+ * R-5 §2: set once at startup when this process runs `jobs.autoRun` (src/instrumentation.ts). Jobs run
+ * that way execute outside a Next request, so a revalidation they trigger cannot reach the page cache.
+ * Seeds, CLI scripts and tests never set it, so their expected outside-request calls stay silent.
+ * Kept on globalThis because Next bundles instrumentation and route code separately.
+ */
+const JOBS_AUTORUN_FLAG = Symbol.for('aljazira.jobsAutoRunActive')
+
+function isJobsAutoRunActive(): boolean {
+  return (globalThis as Record<symbol, unknown>)[JOBS_AUTORUN_FLAG] === true
+}
+
+export function markJobsAutoRunActive(active = true): void {
+  ;(globalThis as Record<symbol, unknown>)[JOBS_AUTORUN_FLAG] = active
+}
+
+export const AUTORUN_REVALIDATION_SKIPPED =
+  'revalidation skipped: called outside a Next request (jobs.autoRun); the public page stays stale. ' +
+  'Run jobs through GET /api/payload-jobs/run with JOBS_CRON_SECRET instead (R-5).'
+
+function handleRevalidateError(
+  err: unknown,
+  target: Record<string, unknown>,
+  failureMessage: string,
+  logger?: MinimalLogger,
+): void {
+  if (!isOutsideNextRuntimeError(err)) {
+    logger?.warn?.({ err, ...target }, failureMessage)
+  } else if (isJobsAutoRunActive()) {
+    logger?.warn?.(target, AUTORUN_REVALIDATION_SKIPPED)
+  }
+}
+
 export function safeRevalidateTag(tag: string, logger?: MinimalLogger): void {
   try {
     revalidateTag(tag, { expire: 0 })
   } catch (err) {
-    if (!isOutsideNextRuntimeError(err)) {
-      logger?.warn?.({ err, tag }, 'revalidateTag failed; continuing without throwing')
-    }
+    handleRevalidateError(err, { tag }, 'revalidateTag failed; continuing without throwing', logger)
   }
 }
 
@@ -55,9 +86,7 @@ export function safeRevalidatePath(
   try {
     revalidatePath(path, type)
   } catch (err) {
-    if (!isOutsideNextRuntimeError(err)) {
-      logger?.warn?.({ err, path }, 'revalidatePath failed; continuing without throwing')
-    }
+    handleRevalidateError(err, { path }, 'revalidatePath failed; continuing without throwing', logger)
   }
 }
 

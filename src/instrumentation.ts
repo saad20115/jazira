@@ -15,11 +15,17 @@ export async function register(): Promise<void> {
 
     const { shouldAutoRunJobs } = await import('./jobs/shouldAutoRun')
     if (shouldAutoRunJobs()) {
-      const [{ getPayload }, { default: config }] = await Promise.all([
+      const [{ getPayload }, { default: config }, { markJobsAutoRunActive }] = await Promise.all([
         import('payload'),
         import('@payload-config'),
+        import('./hooks/revalidate'),
       ])
-      await getPayload({ config, cron: true })
+      // R-5 §2: jobs run by autoRun cannot refresh cached pages; their skipped revalidations are logged.
+      markJobsAutoRunActive()
+      const payload = await getPayload({ config, cron: true })
+      payload.logger.warn(
+        'jobs.autoRun is on: scheduled publish cannot refresh cached pages from this runner. Production runs jobs through GET /api/payload-jobs/run (R-5).',
+      )
     }
   }
 }

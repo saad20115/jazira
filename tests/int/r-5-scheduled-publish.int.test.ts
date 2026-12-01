@@ -115,4 +115,21 @@ describe('R-5 §2 — scheduled publish through the cron run endpoint', { shuffl
     expect(await run(`Bearer ${JOBS_CRON_SECRET}`)).toBe(200)
     expect(await status()).toBe('published')
   })
+
+  it('runs a due scheduled unpublish the same way', async () => {
+    await payload.jobs.queue({
+      task: 'schedulePublish',
+      input: {
+        type: 'unpublish',
+        doc: { relationTo: 'services', value: serviceId },
+        user: { relationTo: 'users', value: adminId },
+      },
+      waitUntil: new Date(Date.now() - 1000),
+      queue: 'default',
+    })
+    expect(await run('Bearer wrong-secret')).not.toBe(200)
+    expect(await status()).toBe('published')
+    expect(await run(`Bearer ${JOBS_CRON_SECRET}`)).toBe(200)
+    expect(await status()).toBe('draft')
+  })
 })
