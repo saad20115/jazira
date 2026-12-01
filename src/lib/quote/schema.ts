@@ -19,6 +19,39 @@ export const E164_KSA_PHONE_REGEX = /^\+966[15]\d{8}$/
 export const E164_GENERAL_PHONE_REGEX = /^\+[1-9]\d{7,14}$/
 const REPEATED_DIGIT_RUN_REGEX = /(\d)\1{6,}/
 
+/**
+ * P5-T5 item 6: this turns Arabic-Indic (U+0660–U+0669) and Eastern Arabic / Persian
+ * (U+06F0–U+06F9) digits into ASCII digits and leaves every other character as it is. A phone
+ * typed on an Arabic keyboard is then validated and stored like any other. The browser form and
+ * the server schema both use it.
+ */
+export function toAsciiDigits(value: string): string {
+  return value.replace(/[\u0660-\u0669\u06F0-\u06F9]/g, (digit) => {
+    const code = digit.charCodeAt(0)
+    return String(code >= 0x06f0 ? code - 0x06f0 : code - 0x0660)
+  })
+}
+
+/**
+ * P5-T5 item 7: the length caps of the text fields. The schema below and the form's `maxLength`
+ * attributes both read them, so the two cannot drift apart.
+ */
+export const QUOTE_FIELD_MAX_LENGTH = {
+  name: 120,
+  company: 160,
+  phone: 30,
+  email: 254,
+  message: 3000,
+} as const
+
+/**
+ * P5-T1 (I6): the minimum time between the server issuing the "form opened at" token and the
+ * submission, and the age after which the token is stale. They live here, not in the server
+ * handler, so the browser form can replace a stale token before it sends (P5-T5 item 3).
+ */
+export const QUOTE_MIN_FILL_TIME_MS = 3_000
+export const QUOTE_START_TOKEN_MAX_AGE_MS = 24 * 60 * 60 * 1000
+
 export const QUOTE_PHONE_ERROR_MESSAGE =
   'يرجى إدخال رقم هاتف سعودي أو دولي صالح (مثال: +966 57 353 4185 أو 05XXXXXXXX). / Please provide a valid KSA or international phone number.'
 
@@ -30,7 +63,7 @@ export const QUOTE_PHONE_ERROR_MESSAGE =
  * trunk `0` after `+966` (`+966 0573534185` -> `+966573534185`) (`R-3`, `R-12`, `R-16`).
  */
 export function normalizeQuotePhone(value: string): string {
-  const trimmed = value.trim()
+  const trimmed = toAsciiDigits(value).trim()
   const compact = trimmed.replace(/[\s()-]+/g, '')
   let normalized = compact
   if (normalized.startsWith('00')) {
@@ -77,7 +110,7 @@ export function isValidKsaOrInternationalPhone(value: unknown): boolean {
   if (typeof value !== 'string') {
     return false
   }
-  const trimmed = value.trim()
+  const trimmed = toAsciiDigits(value).trim()
   if (trimmed.length === 0 || trimmed.length > 30) {
     return false
   }
@@ -114,7 +147,7 @@ export const quotePhoneSchema = z
   .string()
   .trim()
   .min(1, 'رقم الجوال مطلوب. / Phone number is required.')
-  .max(30, 'رقم الجوال طويل جداً. / Phone number is too long.')
+  .max(QUOTE_FIELD_MAX_LENGTH.phone, 'رقم الجوال طويل جداً. / Phone number is too long.')
   .refine((val) => isValidKsaOrInternationalPhone(val), {
     message: QUOTE_PHONE_ERROR_MESSAGE,
   })
@@ -172,13 +205,20 @@ export type QuotePreferredContact = (typeof QUOTE_PREFERRED_CONTACT_VALUES)[numb
 export const QUOTE_EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 
 export const quoteStep1Schema = z.object({
-  projectType: z.enum(QUOTE_PROJECT_TYPE_VALUES),
-  projectStage: z.enum(QUOTE_PROJECT_STAGE_VALUES),
+  // P5-T5 item 5: the form pre-selects nothing, so an empty or unknown answer is refused here.
+  projectType: z.enum(QUOTE_PROJECT_TYPE_VALUES, {
+    error: 'يرجى اختيار نوع المشروع. / Please select a project type.',
+  }),
+  projectStage: z.enum(QUOTE_PROJECT_STAGE_VALUES, {
+    error: 'يرجى اختيار مرحلة المشروع. / Please select a project stage.',
+  }),
   servicesNeeded: z
     .array(z.enum(QUOTE_SERVICE_NEEDED_VALUES))
     .min(1, 'يرجى اختيار خدمة واحدة على الأقل. / Please select at least one service.')
     .max(7),
-  projectLocation: z.enum(QUOTE_PROJECT_LOCATION_VALUES),
+  projectLocation: z.enum(QUOTE_PROJECT_LOCATION_VALUES, {
+    error: 'يرجى اختيار موقع المشروع. / Please select a project location.',
+  }),
   attachmentFileName: z.string().trim().max(240).optional().default(''),
 })
 export type QuoteStep1Input = z.infer<typeof quoteStep1Schema>
@@ -188,11 +228,17 @@ export const quoteStep2Schema = z.object({
     .string()
     .trim()
     .min(1, 'الاسم الكامل مطلوب. / Full name is required.')
-    .max(120, 'الاسم الكامل طويل جداً. / Full name must be at most 120 characters.'),
+    .max(
+      QUOTE_FIELD_MAX_LENGTH.name,
+      'الاسم الكامل طويل جداً. / Full name must be at most 120 characters.',
+    ),
   company: z
     .string()
     .trim()
-    .max(160, 'اسم الشركة طويل جداً. / Company name must be at most 160 characters.')
+    .max(
+      QUOTE_FIELD_MAX_LENGTH.company,
+      'اسم الشركة طويل جداً. / Company name must be at most 160 characters.',
+    )
     .optional()
     .default(''),
   phone: quotePhoneSchema,
@@ -200,7 +246,7 @@ export const quoteStep2Schema = z.object({
     .string()
     .trim()
     .min(1, 'البريد الإلكتروني مطلوب. / Email is required.')
-    .max(254, 'البريد الإلكتروني طويل جداً. / Email is too long.')
+    .max(QUOTE_FIELD_MAX_LENGTH.email, 'البريد الإلكتروني طويل جداً. / Email is too long.')
     .refine((val) => QUOTE_EMAIL_REGEX.test(val), {
       message: 'يرجى إدخال بريد إلكتروني صالح. / Please provide a valid email address.',
     }),
@@ -212,7 +258,10 @@ export const quoteStep3Schema = z.object({
   message: z
     .string()
     .trim()
-    .max(3000, 'الرسالة يجب ألا تتجاوز 3000 حرف. / Message must not exceed 3000 characters.')
+    .max(
+      QUOTE_FIELD_MAX_LENGTH.message,
+      'الرسالة يجب ألا تتجاوز 3000 حرف. / Message must not exceed 3000 characters.',
+    )
     .optional()
     .default(''),
   consent: z.boolean().refine((val) => val, {
