@@ -17,12 +17,24 @@ import {
   isSupportedLocale,
   type SupportedLocale,
 } from '@/i18n'
-import { getAboutPage, getContactPage, getHomePage, getSiteSettings } from '@/lib/cms'
+import {
+  getAboutPage,
+  getContactPage,
+  getHomePage,
+  getProjectBySlug,
+  getServiceBySlug,
+  getSiteSettings,
+} from '@/lib/cms'
 import gridStyles from '@/styles/grid.module.css'
 
 import { canServeArabicLocaleForCurrentRequest, enforceArabicEnabledOrRedirect } from '../layout'
 import { startQuoteFormAction, submitQuoteRequestAction } from './actions'
 import styles from './page.module.css'
+import {
+  buildQuoteSourcePage,
+  readQuotePrefillSlug,
+  servicesNeededForServiceSlug,
+} from './quote-prefill'
 
 interface LocaleContactPageProps {
   params: Promise<{ locale: string }>
@@ -346,12 +358,35 @@ export default async function LocaleContactPage({
   const sentParamStr = Array.isArray(rawSentParam) ? rawSentParam[0] : rawSentParam
   const initialSuccessOpen = isDraftMode && sentParamStr === '1'
 
-  const [siteSettings, contactPage, homePage, aboutPage] = await Promise.all([
-    getSiteSettings(locale).catch(() => null),
-    getContactPage(locale).catch(() => null),
-    getHomePage(locale).catch(() => null),
-    getAboutPage(locale).catch(() => null),
-  ])
+  // P5-T5 item 8: `?service=` and `?project=` (links from the service and project pages) pre-fill
+  // the form. A slug counts only when it is well formed and names a published document; anything
+  // else is ignored.
+  const requestedServiceSlug = readQuotePrefillSlug(resolvedSearchParams.service)
+  const requestedProjectSlug = readQuotePrefillSlug(resolvedSearchParams.project)
+
+  const [siteSettings, contactPage, homePage, aboutPage, prefillService, prefillProject] =
+    await Promise.all([
+      getSiteSettings(locale).catch(() => null),
+      getContactPage(locale).catch(() => null),
+      getHomePage(locale).catch(() => null),
+      getAboutPage(locale).catch(() => null),
+      requestedServiceSlug
+        ? getServiceBySlug(locale, requestedServiceSlug).catch(() => null)
+        : Promise.resolve(null),
+      requestedProjectSlug
+        ? getProjectBySlug(locale, requestedProjectSlug).catch(() => null)
+        : Promise.resolve(null),
+    ])
+
+  const prefillServiceSlug =
+    prefillService?.slug === requestedServiceSlug ? requestedServiceSlug : null
+  const prefillProjectSlug =
+    prefillProject?.slug === requestedProjectSlug ? requestedProjectSlug : null
+  const quoteSourcePage = buildQuoteSourcePage(locale, {
+    serviceSlug: prefillServiceSlug,
+    projectSlug: prefillProjectSlug,
+  })
+  const prefillServicesNeeded = servicesNeededForServiceSlug(prefillServiceSlug)
 
   const companyName = siteSettings?.companyName || ''
 
@@ -423,15 +458,22 @@ export default async function LocaleContactPage({
 
         {/* ====================================================================
             2. Get in Touch + 3-Step Quote Form (`23:1378` + `103:422`)
+            P5-T5 item 9: the CMS switch `getInTouch.enabled` hides the intro and the channel
+            cards only. The quote form is the page's main job and always renders.
             ==================================================================== */}
-        {getInTouchEnabled ? (
-          <section
-            id="get-in-touch"
-            className={styles.getInTouchSection}
-            data-section="get-in-touch"
+        <section
+          id="get-in-touch"
+          className={styles.getInTouchSection}
+          data-section="get-in-touch"
+          data-get-in-touch-intro={getInTouchEnabled ? 'shown' : 'hidden'}
+        >
+          <div
+            className={`${gridStyles.container} ${styles.getInTouchContainer} ${
+              getInTouchEnabled ? '' : styles.getInTouchContainerFormOnly
+            }`}
           >
-            <div className={`${gridStyles.container} ${styles.getInTouchContainer}`}>
-              {/* Left Column: Intro + 5 Channel Cards */}
+            {getInTouchEnabled ? (
+              /* Left Column: Intro + 5 Channel Cards */
               <div className={styles.getInTouchCol}>
                 {getInTouchEyebrow ? (
                   <div {...revealAttributes({ variant: 'rise', step: 0 })}>
@@ -571,24 +613,31 @@ export default async function LocaleContactPage({
                   ) : null}
                 </div>
               </div>
+            ) : (
+              <h2 className="sr-only">{getInTouchTitle}</h2>
+            )}
 
-              {/* Right Column: 3-Step Quote Form (`103:422`) */}
-              <div
-                className={styles.quoteFormCol}
-                {...revealAttributes({ variant: 'rise', step: 2 })}
-              >
-                <QuoteForm
-                  locale={locale}
-                  sourcePage={`/${locale}/contact`}
-                  initialStep={initialStep}
-                  initialSuccessOpen={initialSuccessOpen}
-                  onSubmitAction={submitQuoteRequestAction}
-                  onStartAction={startQuoteFormAction}
-                />
-              </div>
+            {/* Right Column: 3-Step Quote Form (`103:422`) */}
+            <div
+              className={styles.quoteFormCol}
+              {...revealAttributes({ variant: 'rise', step: 2 })}
+            >
+              <QuoteForm
+                locale={locale}
+                sourcePage={quoteSourcePage}
+                initialStep={initialStep}
+                initialSuccessOpen={initialSuccessOpen}
+                initialAnswers={
+                  prefillServicesNeeded.length > 0
+                    ? { servicesNeeded: prefillServicesNeeded }
+                    : undefined
+                }
+                onSubmitAction={submitQuoteRequestAction}
+                onStartAction={startQuoteFormAction}
+              />
             </div>
-          </section>
-        ) : null}
+          </div>
+        </section>
 
         {/* ====================================================================
             3. Find Our Office (`23:1441`) — Static Map + External Google Maps Link

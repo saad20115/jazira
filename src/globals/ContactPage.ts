@@ -46,7 +46,8 @@ export const ContactPage: GlobalConfig = withPublishableGlobal({
       sectionIntroGroup({
         name: 'getInTouch',
         label: {
-          ar: 'قسم تواصل معنا ونموذج طلب عرض السعر (Get in Touch)',
+          // P5-T5 item 9: the switch hides the intro and channel cards; the quote form always shows.
+          ar: 'قسم تواصل معنا (Get in Touch)',
           en: 'Get in Touch Section',
         },
       }),

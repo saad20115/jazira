@@ -25,6 +25,11 @@
   gap: var(--space-48);
 }
 
+/* P5-T5 item 9: with the intro switched off in the CMS, the form stands alone, centred. */
+.getInTouchContainerFormOnly {
+  justify-content: center;
+}
+
 .getInTouchCol {
   flex: 1 1 0%;
   min-inline-size: 0;
