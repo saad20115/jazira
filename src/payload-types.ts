@@ -634,7 +634,7 @@ export interface Project {
   _status?: ('draft' | 'published') | null;
 }
 /**
- * Quote requests submitted via the website form (created server-side only; staff may update workflow status, assignee, and internal notes).
+ * Quote requests sent from the website's form. Staff can change the follow-up status, the person assigned and the internal notes; the customer's details cannot be edited.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "quote-requests".
@@ -650,7 +650,7 @@ export interface QuoteRequest {
   phone: string;
   service?: (number | null) | Service;
   /**
-   * Snapshot of the requested service title in the submission locale so history remains readable if the service is later deleted (R-4).
+   * The service name as the customer saw it when sending; it stays readable even if the service is deleted later.
    */
   serviceTitle?: string | null;
   projectType?:
@@ -676,18 +676,18 @@ export interface QuoteRequest {
   status: 'new' | 'contacted' | 'quoted' | 'closed' | 'spam';
   assignedTo?: (number | null) | User;
   /**
-   * Internal notes for sales and engineering staff (never exposed publicly — Q4).
+   * Notes for the sales and engineering team; the customer never sees them.
    */
   internalNotes?: string | null;
   emailStatus: 'pending' | 'sent' | 'failed';
   emailAttempts?: number | null;
   emailLastError?: string | null;
   /**
-   * SHA-256(IP + IP_HASH_SALT) — raw IP address is never stored (D2).
+   * A code worked out from the sender's network address, used only to stop repeated sending. The address itself is never stored.
    */
   ipHash?: string | null;
-  userAgent?: string | null;
   createdAt: string;
+  userAgent?: string | null;
   updatedAt: string;
 }
 /**
@@ -1184,8 +1184,8 @@ export interface QuoteRequestsSelect<T extends boolean = true> {
   emailAttempts?: T;
   emailLastError?: T;
   ipHash?: T;
-  userAgent?: T;
   createdAt?: T;
+  userAgent?: T;
   updatedAt?: T;
 }
 /**
@@ -1282,7 +1282,7 @@ export interface SiteSetting {
    */
   arabicEnabled?: boolean | null;
   /**
-   * While off, the daily job is a dry run: it logs how many old requests it would delete and deletes nothing.
+   * While this is off nothing is deleted: the daily run only counts the old requests.
    */
   quoteRetentionDeleteEnabled?: boolean | null;
   /**
