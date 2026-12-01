@@ -86,7 +86,12 @@ export function safeRevalidatePath(
   try {
     revalidatePath(path, type)
   } catch (err) {
-    handleRevalidateError(err, { path }, 'revalidatePath failed; continuing without throwing', logger)
+    handleRevalidateError(
+      err,
+      { path },
+      'revalidatePath failed; continuing without throwing',
+      logger,
+    )
   }
 }
 
