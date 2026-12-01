@@ -2,11 +2,17 @@ import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('server-only', () => ({}))
 
-import type { PublicQuoteRequestData, QuoteAttemptCounts } from '@/lib/cms/client'
+import type {
+  PublicQuoteRequestData,
+  QuoteAttemptCounts,
+  RecentQuoteRequestFields,
+} from '@/lib/cms/client'
 
 import {
   handleQuoteSubmission,
+  isSameQuoteRequest,
   issueQuoteStartToken,
+  QUOTE_DUPLICATE_WINDOW_MS,
   QUOTE_MIN_FILL_TIME_MS,
   QUOTE_START_TOKEN_MAX_AGE_MS,
   type QuoteHandlerDeps,
@@ -40,16 +46,25 @@ function validInput(overrides: Record<string, unknown> = {}): Record<string, unk
   }
 }
 
-function makeDeps(overrides: Partial<QuoteHandlerDeps> = {}): QuoteHandlerDeps & {
+/** An in-memory stand-in for the quote-requests table: each saved request with its save time. */
+interface FakeQuoteStore {
+  rows: Array<{ data: PublicQuoteRequestData; savedAtMs: number }>
+}
+
+function makeDeps(
+  overrides: Partial<QuoteHandlerDeps> = {},
+  store: FakeQuoteStore = { rows: [] },
+): QuoteHandlerDeps & {
   saved: PublicQuoteRequestData[]
   attempts: () => number
 } {
   const saved: PublicQuoteRequestData[] = []
   const state = { attempts: 0 }
+  const nowMs = overrides.nowMs ?? NOW
   const deps = {
     saved,
     attempts: () => state.attempts,
-    nowMs: NOW,
+    nowMs,
     ipHash: IP_HASH,
     userAgent: 'unit-test-agent',
     signingKey: KEY,
@@ -60,9 +75,23 @@ function makeDeps(overrides: Partial<QuoteHandlerDeps> = {}): QuoteHandlerDeps &
     },
     saveRequest: (data: PublicQuoteRequestData) => {
       saved.push(data)
-      return Promise.resolve({ id: saved.length })
+      store.rows.push({ data, savedAtMs: nowMs })
+      return Promise.resolve({ id: store.rows.length })
     },
     verifyTurnstile: () => Promise.resolve(false),
+    findRecentRequests: (
+      ipHash: string,
+      email: string,
+      sinceMs: number,
+    ): Promise<RecentQuoteRequestFields[]> =>
+      Promise.resolve(
+        store.rows
+          .filter(
+            (row) =>
+              row.data.ipHash === ipHash && row.data.email === email && row.savedAtMs > sinceMs,
+          )
+          .map((row) => row.data),
+      ),
     ...overrides,
   }
   return deps
@@ -256,5 +285,107 @@ describe('P5-T1 — quote handler (I1, I6, Z4, D2)', () => {
     const result = await handleQuoteSubmission(validInput(), deps)
     expect(result).toEqual({ ok: false, formError: 'unavailable' })
     expect(JSON.stringify(result)).not.toContain('relation')
+  })
+})
+
+describe('P5-T5 — quote handler fixes', () => {
+  it('item 2: a repeated identical send within the duplicate window succeeds without a second save', async () => {
+    const store: FakeQuoteStore = { rows: [] }
+    const first = makeDeps({}, store)
+    expect(await handleQuoteSubmission(validInput(), first)).toEqual({ ok: true })
+    const again = makeDeps({ nowMs: NOW + 5_000 }, store)
+    expect(
+      await handleQuoteSubmission(
+        validInput({ startToken: issueQuoteStartToken(NOW - 5_000, KEY) }),
+        again,
+      ),
+    ).toEqual({ ok: true })
+    expect(store.rows).toHaveLength(1)
+    expect(again.saved).toHaveLength(0)
+  })
+
+  it('item 2: a different request, another IP hash or a send after the window is saved', async () => {
+    const store: FakeQuoteStore = { rows: [] }
+    await handleQuoteSubmission(validInput(), makeDeps({}, store))
+    await handleQuoteSubmission(
+      validInput({ message: 'A second, different project.' }),
+      makeDeps({}, store),
+    )
+    await handleQuoteSubmission(validInput(), makeDeps({ ipHash: 'b'.repeat(64) }, store))
+    const later = NOW + QUOTE_DUPLICATE_WINDOW_MS + 1
+    await handleQuoteSubmission(
+      validInput({ startToken: issueQuoteStartToken(later - 10_000, KEY) }),
+      makeDeps({ nowMs: later }, store),
+    )
+    expect(store.rows).toHaveLength(4)
+  })
+
+  it('item 2: answers in another order are the same request; any changed answer is not', () => {
+    const base: RecentQuoteRequestFields = {
+      name: 'A',
+      company: '',
+      email: 'a@example.test',
+      phone: '+966573534185',
+      projectType: 'hotel-tower',
+      projectStage: 'design',
+      servicesNeeded: ['hvac', 'plumbing'],
+      projectLocation: 'riyadh',
+      preferredContact: 'email',
+      message: '',
+      locale: 'en',
+    }
+    expect(isSameQuoteRequest(base, { ...base, servicesNeeded: ['plumbing', 'hvac'] })).toBe(true)
+    expect(isSameQuoteRequest({ ...base, company: null, message: null }, base)).toBe(true)
+    for (const change of [
+      { name: 'B' },
+      { phone: '+966573534186' },
+      { projectType: 'other' as const },
+      { projectStage: 'tender' as const },
+      { servicesNeeded: ['hvac' as const] },
+      { projectLocation: 'jeddah' as const },
+      { preferredContact: 'phone' as const },
+      { message: 'x' },
+      { locale: 'ar' as const },
+    ]) {
+      expect(isSameQuoteRequest(base, { ...base, ...change }), JSON.stringify(change)).toBe(false)
+    }
+  })
+
+  it('item 2: a failed duplicate lookup shows the generic error and saves nothing', async () => {
+    const deps = makeDeps({
+      findRecentRequests: () => Promise.reject(new Error('connection refused')),
+    })
+    const result = await handleQuoteSubmission(validInput(), deps)
+    expect(result).toEqual({ ok: false, formError: 'unavailable' })
+    expect(deps.saved).toHaveLength(0)
+  })
+
+  it('item 6: Arabic-Indic and Eastern Arabic digits in the phone are stored as ASCII E.164', async () => {
+    for (const phone of ['+٩٦٦ ٥٧ ٣٥٣ ٤١٨٥', '۰۵۷۳۵۳۴۱۸۵', '٠٠٩٦٦٥٧٣٥٣٤١٨٥']) {
+      const deps = makeDeps()
+      expect(await handleQuoteSubmission(validInput({ phone }), deps), phone).toEqual({ ok: true })
+      expect(deps.saved[0]?.phone).toBe('+966573534185')
+    }
+  })
+
+  it('item 5: an empty project type, stage or location is refused with a localized field error', async () => {
+    const empty = { projectType: '', projectStage: '', projectLocation: '', servicesNeeded: [] }
+    const en = await handleQuoteSubmission(validInput({ ...empty, locale: 'en' }), makeDeps())
+    const enErrors = 'fieldErrors' in en ? en.fieldErrors : {}
+    expect(enErrors).toMatchObject({
+      projectType: 'Please select a project type.',
+      projectStage: 'Please select a project stage.',
+      projectLocation: 'Please select a project location.',
+      servicesNeeded: 'Please select at least one service.',
+    })
+    const ar = await handleQuoteSubmission(validInput({ ...empty, locale: 'ar' }), makeDeps())
+    const arErrors = 'fieldErrors' in ar ? ar.fieldErrors : {}
+    expect(Object.keys(arErrors).sort()).toEqual([
+      'projectLocation',
+      'projectStage',
+      'projectType',
+      'servicesNeeded',
+    ])
+    expect(arErrors.projectType).toMatch(/[؀-ۿ]/)
   })
 })

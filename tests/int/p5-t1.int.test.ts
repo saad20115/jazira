@@ -11,7 +11,11 @@ import {
   issueQuoteStartToken,
   type QuoteHandlerDeps,
 } from '../../src/app/(frontend)/[locale]/contact/quote-handler'
-import { createPublicQuoteRequest, recordQuoteSubmissionAttempt } from '../../src/lib/cms/client'
+import {
+  createPublicQuoteRequest,
+  findRecentQuoteRequests,
+  recordQuoteSubmissionAttempt,
+} from '../../src/lib/cms/client'
 import { hashIp } from '../../src/lib/ipHash'
 
 type RouteHandler = (
@@ -91,6 +95,7 @@ function realDeps(ip: string, nowMs: number = Date.now()): QuoteHandlerDeps {
     recordAttempt: recordQuoteSubmissionAttempt,
     saveRequest: createPublicQuoteRequest,
     verifyTurnstile: () => Promise.resolve(false),
+    findRecentRequests: findRecentQuoteRequests,
   }
 }
 
@@ -269,6 +274,39 @@ describe(
       expect(after.projectType).toBe('commercial-office')
       expect(after.servicesNeeded).toEqual(['electrical', 'low-current'])
       expect(after.status).toBe('contacted')
+    })
+
+    it('P5-T5 item 2: a repeated identical send saves one request in Postgres; a changed one saves another', async () => {
+      const email = 'p5t5-duplicate@example.test'
+      const count = async (): Promise<number> =>
+        (
+          await payload.count({
+            collection: 'quote-requests',
+            where: { email: { equals: email } },
+            overrideAccess: true,
+          })
+        ).totalDocs
+      const ip = '192.0.2.88'
+      expect(await handleQuoteSubmission(formInput(Date.now(), { email }), realDeps(ip))).toEqual({
+        ok: true,
+      })
+      expect(await handleQuoteSubmission(formInput(Date.now(), { email }), realDeps(ip))).toEqual({
+        ok: true,
+      })
+      expect(await count()).toBe(1)
+
+      await handleQuoteSubmission(
+        formInput(Date.now(), { email, message: 'A different project.' }),
+        realDeps(ip),
+      )
+      expect(await count()).toBe(2)
+
+      // The lookup reads only one IP hash and one email, and only inside the window.
+      expect(await findRecentQuoteRequests(hashIp(ip), email, Date.now() - 60_000)).toHaveLength(2)
+      expect(
+        await findRecentQuoteRequests(hashIp('192.0.2.89'), email, Date.now() - 60_000),
+      ).toHaveLength(0)
+      expect(await findRecentQuoteRequests(hashIp(ip), email, Date.now() + 60_000)).toHaveLength(0)
     })
 
     it('D2: the logger never receives the visitor email, phone or name during a submission', async () => {

@@ -3,8 +3,14 @@ import 'server-only'
 import crypto from 'node:crypto'
 
 import { getDictionary, isSupportedLocale, type SupportedLocale } from '@/i18n'
-import type { PublicQuoteRequestData, QuoteAttemptCounts } from '@/lib/cms/client'
+import type {
+  PublicQuoteRequestData,
+  QuoteAttemptCounts,
+  RecentQuoteRequestFields,
+} from '@/lib/cms/client'
 import {
+  QUOTE_MIN_FILL_TIME_MS,
+  QUOTE_START_TOKEN_MAX_AGE_MS,
   type QuoteFieldErrorKey,
   type QuoteSubmissionPayload,
   quoteSubmissionSchema,
@@ -20,9 +26,17 @@ import {
 /** Limits from the P5-T1 card §1. */
 export const QUOTE_RATE_LIMIT_PER_MINUTE = 3
 export const QUOTE_RATE_LIMIT_PER_DAY = 20
-export const QUOTE_MIN_FILL_TIME_MS = 3_000
-/** A start token older than this is treated as stale (the visitor reloads the page). */
-export const QUOTE_START_TOKEN_MAX_AGE_MS = 24 * 60 * 60 * 1000
+/**
+ * The fill-time limits live in the shared schema module, so the browser form reads the same
+ * values (P5-T5 item 3). A start token older than the max age is stale.
+ */
+export { QUOTE_MIN_FILL_TIME_MS, QUOTE_START_TOKEN_MAX_AGE_MS }
+/**
+ * P5-T5 item 2. A request identical to one already saved from the same IP hash within this window
+ * is answered with success and not saved again. This stops a double press or a retried send from
+ * creating a second request.
+ */
+export const QUOTE_DUPLICATE_WINDOW_MS = 10 * 60 * 1000
 
 export type QuoteFormErrorCode = 'invalid' | 'rateLimited' | 'unavailable'
 
@@ -40,6 +54,12 @@ export interface QuoteHandlerDeps {
   recordAttempt: (ipHash: string, nowMs: number) => Promise<QuoteAttemptCounts>
   saveRequest: (data: PublicQuoteRequestData) => Promise<{ id: number }>
   verifyTurnstile: (token: string) => Promise<boolean>
+  /** Requests saved since `sinceMs` from this IP hash with this email (P5-T5 item 2). */
+  findRecentRequests: (
+    ipHash: string,
+    email: string,
+    sinceMs: number,
+  ) => Promise<RecentQuoteRequestFields[]>
 }
 
 const FIELD_ERROR_KEYS = new Set<string>([
@@ -88,6 +108,34 @@ function localeOf(rawInput: unknown): SupportedLocale {
   return 'en'
 }
 
+function sortedServices(services: readonly string[] | null | undefined): string {
+  return [...(services ?? [])].sort().join(',')
+}
+
+/**
+ * True when a saved request carries the same answers as a new one: the same person, the same
+ * contact details, the same project answers and the same message. A request that differs in any
+ * of them is a new request and is saved.
+ */
+export function isSameQuoteRequest(
+  saved: RecentQuoteRequestFields,
+  incoming: RecentQuoteRequestFields,
+): boolean {
+  return (
+    saved.name === incoming.name &&
+    (saved.company ?? '') === (incoming.company ?? '') &&
+    saved.email === incoming.email &&
+    saved.phone === incoming.phone &&
+    (saved.projectType ?? null) === (incoming.projectType ?? null) &&
+    (saved.projectStage ?? null) === (incoming.projectStage ?? null) &&
+    sortedServices(saved.servicesNeeded) === sortedServices(incoming.servicesNeeded) &&
+    (saved.projectLocation ?? null) === (incoming.projectLocation ?? null) &&
+    (saved.preferredContact ?? null) === (incoming.preferredContact ?? null) &&
+    (saved.message ?? '') === (incoming.message ?? '') &&
+    saved.locale === incoming.locale
+  )
+}
+
 function serviceTitleFor(data: QuoteSubmissionPayload): string {
   const labels = getDictionary(data.locale).quoteForm.services
   return data.servicesNeeded
@@ -103,7 +151,9 @@ function serviceTitleFor(data: QuoteSubmissionPayload): string {
  * 3. a filled honeypot gets a generic success and nothing is saved;
  * 4. the signed start token enforces the minimum fill time;
  * 5. Turnstile is checked only when switched on;
- * 6. the request is saved, and the visitor sees success as soon as the save succeeds.
+ * 6. a request identical to one saved from the same IP hash within the duplicate window gets a
+ *    generic success and is not saved again (P5-T5 item 2);
+ * 7. the request is saved, and the visitor sees success as soon as the save succeeds.
  */
 export async function handleQuoteSubmission(
   rawInput: unknown,
@@ -156,25 +206,35 @@ export async function handleQuoteSubmission(
     return { ok: false, formError: 'invalid' }
   }
 
+  const record: PublicQuoteRequestData = {
+    name: data.name,
+    company: data.company,
+    email: data.email,
+    phone: data.phone,
+    serviceTitle: serviceTitleFor(data),
+    projectType: data.projectType,
+    projectStage: data.projectStage,
+    servicesNeeded: data.servicesNeeded,
+    projectLocation: data.projectLocation,
+    preferredContact: data.preferredContact,
+    message: data.message,
+    locale: data.locale,
+    sourcePage: data.sourcePage,
+    consent: data.consent,
+    ipHash: deps.ipHash,
+    userAgent: deps.userAgent.slice(0, 300),
+  }
+
   try {
-    await deps.saveRequest({
-      name: data.name,
-      company: data.company,
-      email: data.email,
-      phone: data.phone,
-      serviceTitle: serviceTitleFor(data),
-      projectType: data.projectType,
-      projectStage: data.projectStage,
-      servicesNeeded: data.servicesNeeded,
-      projectLocation: data.projectLocation,
-      preferredContact: data.preferredContact,
-      message: data.message,
-      locale: data.locale,
-      sourcePage: data.sourcePage,
-      consent: data.consent,
-      ipHash: deps.ipHash,
-      userAgent: deps.userAgent.slice(0, 300),
-    })
+    const recent = await deps.findRecentRequests(
+      deps.ipHash,
+      record.email,
+      deps.nowMs - QUOTE_DUPLICATE_WINDOW_MS,
+    )
+    if (recent.some((saved) => isSameQuoteRequest(saved, record))) {
+      return { ok: true }
+    }
+    await deps.saveRequest(record)
   } catch {
     return { ok: false, formError: 'unavailable' }
   }

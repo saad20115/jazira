@@ -701,6 +701,67 @@ export type PublicQuoteRequestData = Pick<
   | 'userAgent'
 >
 
+/** The answers of a saved request that the duplicate check compares (P5-T5 item 2). */
+export type RecentQuoteRequestFields = Pick<
+  Config['collections']['quote-requests'],
+  | 'name'
+  | 'company'
+  | 'email'
+  | 'phone'
+  | 'projectType'
+  | 'projectStage'
+  | 'servicesNeeded'
+  | 'projectLocation'
+  | 'preferredContact'
+  | 'message'
+  | 'locale'
+>
+
+/** At most this many recent requests are compared; a real visitor sends one or two. */
+const RECENT_QUOTE_REQUESTS_LIMIT = 20
+
+/**
+ * P5-T5 item 2. This returns the answers of the requests saved since `sinceMs` from one salted IP
+ * hash with one email address. The handler uses them to answer a repeated send with success
+ * without saving it twice. It returns only the compared fields, never `ipHash` or staff fields.
+ */
+export async function findRecentQuoteRequests(
+  ipHash: string,
+  email: string,
+  sinceMs: number,
+): Promise<RecentQuoteRequestFields[]> {
+  const payload = await getInternalPayload()
+  const found = await payload.find({
+    collection: 'quote-requests',
+    where: {
+      and: [
+        { ipHash: { equals: ipHash } },
+        { email: { equals: email } },
+        { createdAt: { greater_than: new Date(sinceMs).toISOString() } },
+      ],
+    },
+    sort: '-createdAt',
+    limit: RECENT_QUOTE_REQUESTS_LIMIT,
+    pagination: false,
+    depth: 0,
+    // z6-allow-override-access: the quote form's own duplicate check (P5-T5); the collection is staff-read only and nothing read here reaches the visitor.
+    overrideAccess: true,
+  })
+  return found.docs.map((doc) => ({
+    name: doc.name,
+    company: doc.company ?? null,
+    email: doc.email,
+    phone: doc.phone,
+    projectType: doc.projectType ?? null,
+    projectStage: doc.projectStage ?? null,
+    servicesNeeded: doc.servicesNeeded ?? null,
+    projectLocation: doc.projectLocation ?? null,
+    preferredContact: doc.preferredContact ?? null,
+    message: doc.message ?? null,
+    locale: doc.locale,
+  }))
+}
+
 /**
  * Saves a validated quote request, then queues its notification job. The visitor's success
  * depends only on the save (P5-T1 §2): a failed enqueue is logged by ID and never thrown, and the

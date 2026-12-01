@@ -3,7 +3,11 @@
 import { headers } from 'next/headers'
 
 import { env } from '@/env'
-import { createPublicQuoteRequest, recordQuoteSubmissionAttempt } from '@/lib/cms/client'
+import {
+  createPublicQuoteRequest,
+  findRecentQuoteRequests,
+  recordQuoteSubmissionAttempt,
+} from '@/lib/cms/client'
 import { hashIp } from '@/lib/ipHash'
 
 import {
@@ -49,5 +53,6 @@ export async function submitQuoteRequestAction(rawInput: unknown): Promise<Quote
     recordAttempt: recordQuoteSubmissionAttempt,
     saveRequest: createPublicQuoteRequest,
     verifyTurnstile: (token) => verifyTurnstileToken(token, env.TURNSTILE_SECRET_KEY),
+    findRecentRequests: findRecentQuoteRequests,
   })
 }
