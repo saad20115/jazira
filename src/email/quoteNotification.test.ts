@@ -22,8 +22,10 @@ describe('P5-T1 §4 — sales-inbox notification template (ar + en)', () => {
     const email = buildQuoteNotificationEmail(BASE, 'http://localhost:3000/')
     expect(email.html).toContain('lang="ar" dir="rtl"')
     expect(email.html).toContain('lang="en" dir="ltr"')
-    expect(email.html).toContain('http://localhost:3000/admin/collections/quote-requests/42')
-    expect(email.text).toContain('http://localhost:3000/admin/collections/quote-requests/42')
+    // P2-T10 §10: the link opens the request through the same-site bounce page.
+    expect(email.html).toContain('http://localhost:3000/admin-open/quote-requests/42')
+    expect(email.text).toContain('http://localhost:3000/admin-open/quote-requests/42')
+    expect(email.html).not.toContain('/admin/collections/quote-requests/42')
     for (const value of [
       'Test Visitor',
       'Test Company',

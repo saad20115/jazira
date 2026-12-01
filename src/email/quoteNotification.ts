@@ -1,3 +1,4 @@
+import { adminOpenQuoteUrl } from '../admin/adminOpenLink'
 import { arDictionary } from '../i18n/ar'
 import { enDictionary } from '../i18n/en'
 import { formatPhoneForDisplay } from '../lib/quote/schema'
@@ -9,6 +10,10 @@ import { formatPhoneForDisplay } from '../lib/quote/schema'
  * only, never to the visitor (Q1). It carries only the fields staff need to act, plus a link to
  * the request in `/admin`; never the IP hash or the user agent. Every CMS/visitor value is
  * HTML-escaped.
+ *
+ * P2-T10 §10: the link goes to the same-site bounce page `/admin-open/quote-requests/<id>`, which
+ * opens the edit view with the `SameSite=Strict` session cookie (a direct link from webmail always
+ * showed the login page). Same absolute base (`SERVER_URL`) as before.
  */
 export interface QuoteNotificationInput {
   id: number
@@ -105,7 +110,7 @@ export function buildQuoteNotificationEmail(
   input: QuoteNotificationInput,
   adminBaseUrl: string,
 ): QuoteNotificationEmail {
-  const adminUrl = `${adminBaseUrl.replace(/\/+$/, '')}/admin/collections/quote-requests/${String(input.id)}`
+  const adminUrl = adminOpenQuoteUrl(adminBaseUrl, input.id)
   const formLanguage = input.locale === 'ar' ? 'العربية / Arabic' : 'English / الإنجليزية'
   const subject = headerSafe(
     `${EMAIL_COPY.ar.heading} / ${EMAIL_COPY.en.heading} #${String(input.id)} — ${input.name}`,

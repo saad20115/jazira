@@ -168,4 +168,43 @@ test.describe('P2-T10 — dashboard fixes', () => {
     )
     await context.close()
   })
+
+  test('§10 the e-mail link opens the request for a logged-in member of staff, not the login page', async ({
+    browser,
+    page,
+  }) => {
+    const quote = await submitQuote(page, baseURL, token)
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+    // The session cookie as production sets it (SameSite=Strict, A3).
+    await context.addCookies([
+      {
+        name: 'payload-token',
+        value: token,
+        domain: new URL(baseURL).hostname,
+        path: '/',
+        httpOnly: true,
+        sameSite: 'Strict',
+      },
+    ])
+    const staff = await context.newPage()
+    // Arrive as from a webmail link: a navigation with another site as referer. NOTE: Playwright's
+    // `goto` with a `referer` sets the header only; the browser may still treat the navigation as
+    // same-site (browser-initiated), so this may not reproduce the cross-site cookie context of a
+    // real click in webmail exactly. It does prove the bounce page leads to the edit view.
+    const response = await staff.goto(`${baseURL}/admin-open/quote-requests/${String(quote.id)}`, {
+      referer: 'https://mail.example.test/inbox',
+      waitUntil: 'networkidle',
+    })
+    expect(response?.headers()['cache-control']).toBe('no-store')
+    await expect(staff).toHaveURL(
+      new RegExp(`/admin/collections/quote-requests/${String(quote.id)}(?:\\?.*)?$`),
+    )
+    expect(staff.url()).not.toContain('/login')
+    await expect(staff.locator('#field-internalNotes')).toBeVisible()
+
+    // A non-numeric ID is a plain 404 and goes nowhere.
+    const bad = await staff.goto(`${baseURL}/admin-open/quote-requests/evil.example`)
+    expect(bad?.status()).toBe(404)
+    await context.close()
+  })
 })

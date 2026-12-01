@@ -1,6 +1,7 @@
 /**
  * Content Security Policy builder (`docs/03-security.md` §5 H2, H3, H3a, I4; `handoff/tasks/P3-T1.md` §5).
  */
+import { ADMIN_OPEN_CSP, isAdminOpenPath } from '../admin/adminOpenLink'
 
 export const I4_VIDEO_FRAME_SOURCES = [
   'https://www.youtube-nocookie.com',
@@ -27,6 +28,19 @@ export function isHomePagePath(pathname: string): boolean {
  */
 export function isAdminRoutePath(pathname: string): boolean {
   return pathname === '/admin' || pathname.startsWith('/admin/')
+}
+
+/**
+ * P2-T10 §10 — the e-mail's "Open in dashboard" bounce page (`/admin-open/quote-requests/<id>`).
+ * It is neither a public page nor part of `/admin`: it gets its own deny-all policy (no script,
+ * no style, no image; the meta refresh and the plain link need none). No other path is affected.
+ */
+export function isAdminOpenRoutePath(pathname: string): boolean {
+  return isAdminOpenPath(pathname)
+}
+
+export function buildAdminOpenCspHeader(): string {
+  return ADMIN_OPEN_CSP
 }
 
 /**
