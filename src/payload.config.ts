@@ -3,7 +3,7 @@ import { seoPlugin } from '@payloadcms/plugin-seo'
 import { ar } from '@payloadcms/translations/languages/ar'
 import { en } from '@payloadcms/translations/languages/en'
 import path from 'path'
-import { buildConfig } from 'payload'
+import { buildConfig, type CollectionConfig, type GlobalConfig } from 'payload'
 import sharp from 'sharp'
 import { fileURLToPath } from 'url'
 
@@ -49,9 +49,53 @@ const isAdminJobAccess = ({ req }: { req: Parameters<typeof isAdmin>[0]['req'] }
 /**
  * P2-T7: the staff are not technical, so the "API" tab of every edit view is hidden. It only hides
  * the tab; access to the REST API is decided by each collection's access rules, as before.
+ *
+ * P2-T10 §6: every edit form also renders the unsaved-changes reporter, so the header's language
+ * switch can warn before a reload drops unsaved edits.
  */
-function withoutApiTab<T extends { admin?: { hideAPIURL?: boolean } }>(entity: T): T {
-  return { ...entity, admin: { ...entity.admin, hideAPIURL: true } }
+export const UNSAVED_CHANGES_REPORTER =
+  '/components/admin/UnsavedChangesReporter#UnsavedChangesReporter'
+
+export function withStaffCollectionDefaults(collection: CollectionConfig): CollectionConfig {
+  const admin = collection.admin ?? {}
+  return {
+    ...collection,
+    admin: {
+      ...admin,
+      hideAPIURL: true,
+      components: {
+        ...admin.components,
+        edit: {
+          ...admin.components?.edit,
+          beforeDocumentControls: [
+            ...(admin.components?.edit?.beforeDocumentControls ?? []),
+            UNSAVED_CHANGES_REPORTER,
+          ],
+        },
+      },
+    },
+  }
+}
+
+export function withStaffGlobalDefaults(global: GlobalConfig): GlobalConfig {
+  const admin = global.admin ?? {}
+  return {
+    ...global,
+    admin: {
+      ...admin,
+      hideAPIURL: true,
+      components: {
+        ...admin.components,
+        elements: {
+          ...admin.components?.elements,
+          beforeDocumentControls: [
+            ...(admin.components?.elements?.beforeDocumentControls ?? []),
+            UNSAVED_CHANGES_REPORTER,
+          ],
+        },
+      },
+    },
+  }
 }
 
 const config = buildConfig({
@@ -135,7 +179,7 @@ const config = buildConfig({
     Projects,
     QuoteRequests,
     QuoteRateLimits,
-  ].map(withoutApiTab),
+  ].map(withStaffCollectionDefaults),
   globals: [
     SiteSettings,
     Navigation,
@@ -145,7 +189,7 @@ const config = buildConfig({
     ProjectsPage,
     ContactPage,
     PrivacyPage,
-  ].map(withoutApiTab),
+  ].map(withStaffGlobalDefaults),
   hooks: {
     afterError: [ensurePublicErrorMessageAfterError],
   },
