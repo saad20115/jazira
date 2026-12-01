@@ -67,8 +67,12 @@ const siteSettingsFields: Field[] = [
     },
     admin: {
       description: {
-        ar: 'عند الإيقاف تعمل المهمة اليومية تجريبياً: تحسب الطلبات القديمة في السجل ولا تحذف شيئاً.',
-        en: 'While off, the daily job is a dry run: it logs how many old requests it would delete and deletes nothing.',
+        ar: 'ما دام الخيار متوقفاً لا يُحذف أي طلب: يكتفي التشغيل اليومي بعدّ الطلبات القديمة.',
+        en: 'While this is off nothing is deleted: the daily run only counts the old requests.',
+      },
+      // P2-T10 §13: shows how many requests would be deleted and asks before it is turned on.
+      components: {
+        Field: '/components/admin/RetentionSwitchField#RetentionSwitchField',
       },
     },
   },

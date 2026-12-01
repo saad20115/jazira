@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation'
 import type { Where } from 'payload'
 import React from 'react'
 
+import { QUOTE_CSV_MAX_ROWS } from '../../admin/quoteExport'
 import { QUOTE_STATUS_PILL_STYLES, type QuoteRequestStatusValue } from './QuoteStatusPillCell'
 
 const STATUS_OPTIONS: readonly QuoteRequestStatusValue[] = [
@@ -336,7 +337,9 @@ export const QuoteRequestsFilterBar: React.FC = () => {
           className="btn btn--style-secondary btn--size-small"
           style={{ marginInlineStart: 'auto' }}
         >
-          {isEnglish ? 'Export CSV (current filter)' : 'تصدير CSV (حسب التصفية الحالية)'}
+          {isEnglish
+            ? `Download as a spreadsheet (current filter, newest ${QUOTE_CSV_MAX_ROWS.toLocaleString('en')} at most)`
+            : `تنزيل كجدول بيانات (حسب التصفية الحالية، أحدث ${QUOTE_CSV_MAX_ROWS.toLocaleString('en')} طلب كحد أقصى)`}
         </a>
       ) : null}
     </div>

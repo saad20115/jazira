@@ -1,10 +1,12 @@
 import type { Endpoint, PayloadRequest, Where } from 'payload'
 
+import { QUOTE_RETENTION_MONTHS, quoteRetentionCutoff } from '../jobs/purgeExpiredQuoteRequests'
 import {
   claimFailedQuoteForResend,
+  queueUnqueuedPendingQuote,
   restoreFailedQuoteAfterResendError,
 } from '../jobs/quoteEmailState'
-import { quoteRequestsToCsv } from './quoteRequestsCsv'
+import { QUOTE_CSV_MAX_ROWS, quoteRequestsToCsv } from './quoteRequestsCsv'
 
 /**
  * P5-T2 §2 and §4 — admin-only endpoints on `quote-requests`:
@@ -44,18 +46,48 @@ export const resendQuoteNotificationEndpoint: Endpoint = {
     if (id === null) {
       return json({ message: 'Invalid request ID' }, 400)
     }
-    const claimed = await claimFailedQuoteForResend(req.payload, id)
-    if (!claimed) {
-      // Not failed (already pending, sent, or gone): nothing is queued, so nothing can double-send.
-      return json({ message: 'Only a request whose notification failed can be resent' }, 409)
-    }
-    try {
+    const queueNotification = async (): Promise<void> => {
       await req.payload.jobs.queue({
         task: 'notifyQuoteRequest',
         input: { quoteRequestId: id },
         queue: 'default',
         overrideAccess: true,
       })
+    }
+    const claimed = await claimFailedQuoteForResend(req.payload, id)
+    if (!claimed) {
+      // P2-T10 §9: a `pending` request whose job never queued is re-sent too. The check and the
+      // queue run under the request's row lock, so two clicks cannot queue two jobs.
+      let queuedUnqueued: boolean
+      try {
+        queuedUnqueued = await queueUnqueuedPendingQuote(
+          req.payload,
+          id,
+          new Date(),
+          queueNotification,
+        )
+      } catch {
+        req.payload.logger.error(
+          { quoteRequestId: id },
+          'quote notification resend could not be queued',
+        )
+        return json({ message: 'The resend could not be queued' }, 500)
+      }
+      if (!queuedUnqueued) {
+        // Sent, gone, or a job will still send it: nothing is queued, so nothing can double-send.
+        return json(
+          { message: 'Only a request whose notification failed or never queued can be resent' },
+          409,
+        )
+      }
+      req.payload.logger.info(
+        { quoteRequestId: id, userId: req.user?.id },
+        'quote notification resend queued (the first job never queued)',
+      )
+      return json({ queued: true }, 202)
+    }
+    try {
+      await queueNotification()
     } catch {
       await restoreFailedQuoteAfterResendError(req.payload, id)
       req.payload.logger.error(
@@ -102,37 +134,73 @@ export const exportQuoteRequestsCsvEndpoint: Endpoint = {
       return json({ message: 'Forbidden' }, 403)
     }
     const where = exportWhereFromQuery(req.query)
-    // Runs as the logged-in admin with normal access rules (overrideAccess: false).
+    // Runs as the logged-in admin with normal access rules (overrideAccess: false). P2-T10 §12: at
+    // most QUOTE_CSV_MAX_ROWS rows, newest first, so one click cannot load the whole table.
     const result = await req.payload.find({
       collection: 'quote-requests',
       where,
       depth: 1,
-      pagination: false,
+      limit: QUOTE_CSV_MAX_ROWS,
+      pagination: true,
       sort: '-createdAt',
       overrideAccess: false,
       user: req.user,
       req,
     })
+    const truncated = result.totalDocs > result.docs.length
     const language = req.i18n.language === 'ar' ? 'ar' : 'en'
     const csv = quoteRequestsToCsv(result.docs, language)
     req.payload.logger.info(
-      { userId: req.user?.id, rows: result.docs.length, at: new Date().toISOString() },
+      { userId: req.user?.id, rows: result.docs.length, truncated, at: new Date().toISOString() },
       'quote-requests CSV export',
     )
     const day = new Date().toISOString().slice(0, 10)
+    const filename = truncated
+      ? `quote-requests-${day}-newest-${String(QUOTE_CSV_MAX_ROWS)}.csv`
+      : `quote-requests-${day}.csv`
     return new Response(csv, {
       status: 200,
       headers: {
         'Content-Type': 'text/csv; charset=utf-8',
-        'Content-Disposition': `attachment; filename="quote-requests-${day}.csv"`,
+        'Content-Disposition': `attachment; filename="${filename}"`,
         'Cache-Control': 'no-store',
         'X-Content-Type-Options': 'nosniff',
+        'X-Export-Row-Cap': String(QUOTE_CSV_MAX_ROWS),
+        'X-Export-Truncated': truncated ? 'true' : 'false',
       },
     })
   },
 }
 
+/**
+ * P2-T10 §13 — `GET /api/quote-requests/retention-preview` (admin only): how many requests the
+ * next retention run would delete (older than 24 months), shown next to the switch in site
+ * settings. Counts only; no request data is returned.
+ */
+export const retentionPreviewEndpoint: Endpoint = {
+  path: '/retention-preview',
+  method: 'get',
+  handler: async (req) => {
+    if (!isAdminUser(req)) {
+      return json({ message: 'Forbidden' }, 403)
+    }
+    const cutoff = quoteRetentionCutoff(new Date())
+    const { totalDocs } = await req.payload.count({
+      collection: 'quote-requests',
+      where: { createdAt: { less_than: cutoff.toISOString() } },
+      overrideAccess: false,
+      user: req.user,
+      req,
+    })
+    return json(
+      { olderThanCutoff: totalDocs, cutoff: cutoff.toISOString(), months: QUOTE_RETENTION_MONTHS },
+      200,
+    )
+  },
+}
+
 export const quoteRequestEndpoints: Endpoint[] = [
   exportQuoteRequestsCsvEndpoint,
+  retentionPreviewEndpoint,
   resendQuoteNotificationEndpoint,
 ]
