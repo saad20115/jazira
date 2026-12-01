@@ -313,6 +313,20 @@ describe('parseEnv (S1, S2)', () => {
     }
     expect(refused).toEqual([])
 
+    // A random hex secret may hold a short run of one symbol; one with a run of 6 is accepted,
+    // while a run of 10 or more is still refused.
+    const hexWithRunOfSix =
+      '3f9c0e7a51d2b8a4c6e0f13579bdf2468ace0aaaaaa1b2c3d4e5f60718293a4b5c6d7e8f9012345678abcdef9e8d7c6b5a49'
+    expect(() =>
+      parseEnv({ ...createValidRawEnv(), PAYLOAD_SECRET: hexWithRunOfSix }),
+    ).not.toThrow()
+    expect(() =>
+      parseEnv({
+        ...createValidRawEnv(),
+        PAYLOAD_SECRET: hexWithRunOfSix.replace('0aaaaaa1', 'aaaaaaaaaa'),
+      }),
+    ).toThrow(/PAYLOAD_SECRET[\s\S]*entropy/i)
+
     // The 48-character floor (docs/03-security.md S2) still refuses base64 of 32 bytes (44 chars).
     expect(() =>
       parseEnv({

@@ -72,8 +72,10 @@ function hasSufficientSecretEntropy(value: string): boolean {
   if (counts.size < (HEX_SECRET_PATTERN.test(trimmed) ? 12 : 16)) {
     return false
   }
-  // Reject any single character repeated 6+ times consecutively (e.g. 'a'.repeat(64) or 'A'.repeat(48) + ...)
-  if (/(.)\1{5,}/.test(trimmed)) {
+  // Reject any single character repeated consecutively (e.g. 'a'.repeat(64) or 'A'.repeat(48) + ...):
+  // 6+ times in general, 10+ times in hex. With only 16 symbols, a random 96-character hex secret
+  // holds a run of 6 about once in 16,000 draws, so the general limit refused real secrets (R1-7).
+  if ((HEX_SECRET_PATTERN.test(trimmed) ? /(.)\1{9,}/ : /(.)\1{5,}/).test(trimmed)) {
     return false
   }
   // Reject if a single character accounts for more than 25% of the secret
