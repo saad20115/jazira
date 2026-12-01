@@ -126,9 +126,11 @@ test.describe('P3-T8 — Projects List, Project Detail, and Lightbox', () => {
     expect(cspViolations).toEqual([])
 
     // Since F-1 (owner 2026-11-08) PNU is published with its Figma image, so the draft slug is read
-    // from the CMS: any project whose only version is a draft (P3-T10 fix).
+    // from the CMS: any project whose only version is a draft (P3-T10 fix). P27-1: query the main
+    // documents, not `draft=true`: a published project with a newer draft (an autosave) is a draft
+    // in the versions table but still public, so it must not be picked.
     const draftQueryRes = await page.request.get(
-      `${resolvedBase}/api/projects?where[_status][equals]=draft&draft=true&depth=0&limit=1&locale=en`,
+      `${resolvedBase}/api/projects?where[_status][equals]=draft&depth=0&limit=1&locale=en`,
       { headers: { Authorization: `JWT ${token}` } },
     )
     expect(draftQueryRes.ok()).toBe(true)
