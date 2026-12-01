@@ -2,6 +2,8 @@
 
 import { useTranslation } from '@payloadcms/ui'
 
+import { QUOTE_STATUS_LABELS } from '../../admin/quoteLabels'
+
 export interface AdminCellComponentProps {
   cellData?: unknown
 }
@@ -21,50 +23,35 @@ interface StatusStyleConfig {
 
 export const QUOTE_STATUS_PILL_STYLES: Record<QuoteRequestStatusValue, StatusStyleConfig> = {
   new: {
-    label: {
-      ar: 'جديد',
-      en: 'New',
-    },
+    label: QUOTE_STATUS_LABELS.new,
     background: 'var(--theme-elevation-100)',
     border: 'var(--theme-elevation-300)',
     color: 'var(--theme-text)',
     dot: 'var(--theme-elevation-600)',
   },
   contacted: {
-    label: {
-      ar: 'تم التواصل',
-      en: 'Contacted',
-    },
+    label: QUOTE_STATUS_LABELS.contacted,
     background: 'var(--theme-warning-100)',
     border: 'var(--theme-warning-300)',
     color: 'var(--theme-warning-600)',
     dot: 'var(--theme-warning-500)',
   },
   quoted: {
-    label: {
-      ar: 'تم إرسال العرض',
-      en: 'Quoted',
-    },
+    label: QUOTE_STATUS_LABELS.quoted,
     background: 'var(--theme-elevation-150)',
     border: 'var(--theme-elevation-400)',
     color: 'var(--theme-text)',
     dot: 'var(--theme-elevation-700)',
   },
   closed: {
-    label: {
-      ar: 'مغلق',
-      en: 'Closed',
-    },
+    label: QUOTE_STATUS_LABELS.closed,
     background: 'var(--theme-success-100)',
     border: 'var(--theme-success-300)',
     color: 'var(--theme-success-600)',
     dot: 'var(--theme-success-500)',
   },
   spam: {
-    label: {
-      ar: 'غير مرغوب (Spam)',
-      en: 'Spam',
-    },
+    label: QUOTE_STATUS_LABELS.spam,
     background: 'var(--theme-error-100)',
     border: 'var(--theme-error-300)',
     color: 'var(--theme-error-600)',

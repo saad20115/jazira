@@ -7,6 +7,7 @@ import {
   type SelectField,
 } from 'payload'
 
+import { QUOTE_EMAIL_STATUS_LABELS, QUOTE_STATUS_LABELS } from '../admin/quoteLabels'
 import { isAdmin } from '../access/isAdmin'
 import { isAdminOrEditor } from '../access/isAdminOrEditor'
 import { DEFAULT_LOCALE } from '../i18n'
@@ -31,6 +32,7 @@ import {
 } from '../lib/quote/schema'
 import { withImmutableCreatedAt } from './_shared/immutableTimestamps'
 import { quoteRequestEndpoints } from './quoteRequestEndpoints'
+import { expandPhoneSearchBeforeOperation } from './quotePhoneSearch'
 
 export {
   E164_GENERAL_PHONE_REGEX,
@@ -390,8 +392,8 @@ export const QuoteRequests: CollectionConfig = withImmutableCreatedAt({
       en: 'Sales',
     },
     description: {
-      ar: 'طلبات عروض الأسعار الواردة من الموقع الإلكتروني (تُنشأ عبر الخادم فقط؛ يمكن للموظفين تحديث حالة المتابعة والملاحظات الداخلية).',
-      en: 'Quote requests submitted via the website form (created server-side only; staff may update workflow status, assignee, and internal notes).',
+      ar: 'طلبات عروض الأسعار المرسلة من نموذج الموقع. يمكن للموظفين تغيير حالة المتابعة والمسؤول والملاحظات الداخلية؛ بيانات العميل لا تُعدّل.',
+      en: "Quote requests sent from the website's form. Staff can change the follow-up status, the person assigned and the internal notes; the customer's details cannot be edited.",
     },
     components: {
       beforeListTable: ['/components/admin/QuoteRequestsFilterBar#QuoteRequestsFilterBar'],
@@ -409,6 +411,8 @@ export const QuoteRequests: CollectionConfig = withImmutableCreatedAt({
     delete: isAdmin,
   },
   hooks: {
+    // P2-T10 §11: a phone typed the local way (05…) also finds the stored E.164 number.
+    beforeOperation: [expandPhoneSearchBeforeOperation],
     beforeValidate: [validateQuoteRequestBeforeValidate],
   },
   // P5-T2: admin-only resend of a failed notification and the CSV export (see the file).
@@ -494,22 +498,26 @@ export const QuoteRequests: CollectionConfig = withImmutableCreatedAt({
       access: readOnlyFieldAccess,
       admin: {
         readOnly: true,
+        // P2-T10 §5: the list shows the service the visitor chose, also when none is linked.
+        components: {
+          Cell: '/components/admin/QuoteServiceCell#QuoteServiceCell',
+        },
       },
     },
     {
       name: 'serviceTitle',
       type: 'text',
       label: {
-        ar: 'عنوان الخدمة وقت الطلب (نسخة محفوظة)',
-        en: 'Service Title Snapshot',
+        ar: 'الخدمة كما اختارها العميل',
+        en: 'Service as chosen by the customer',
       },
       maxLength: 200,
       access: readOnlyFieldAccess,
       admin: {
         readOnly: true,
         description: {
-          ar: 'نسخة نصية لعنوان الخدمة بلغة الطلب لضمان بقاء السجل مقروءاً حتى لو حُذفت الخدمة لاحقاً (R-4).',
-          en: 'Snapshot of the requested service title in the submission locale so history remains readable if the service is later deleted (R-4).',
+          ar: 'اسم الخدمة كما ظهر للعميل عند الإرسال، ويبقى ظاهراً حتى لو حُذفت الخدمة لاحقاً.',
+          en: 'The service name as the customer saw it when sending; it stays readable even if the service is deleted later.',
         },
       },
     },
@@ -564,8 +572,8 @@ export const QuoteRequests: CollectionConfig = withImmutableCreatedAt({
       name: 'locale',
       type: 'select',
       label: {
-        ar: 'لغة إرسال الطلب',
-        en: 'Submission Locale',
+        ar: 'لغة النموذج',
+        en: 'Form language',
       },
       required: true,
       defaultValue: DEFAULT_LOCALE,
@@ -573,15 +581,15 @@ export const QuoteRequests: CollectionConfig = withImmutableCreatedAt({
         {
           value: 'ar',
           label: {
-            ar: 'العربية (ar)',
-            en: 'Arabic (ar)',
+            ar: 'العربية',
+            en: 'Arabic',
           },
         },
         {
           value: 'en',
           label: {
-            ar: 'الإنجليزية (en)',
-            en: 'English (en)',
+            ar: 'الإنجليزية',
+            en: 'English',
           },
         },
       ],
@@ -595,8 +603,8 @@ export const QuoteRequests: CollectionConfig = withImmutableCreatedAt({
       name: 'sourcePage',
       type: 'text',
       label: {
-        ar: 'صفحة المصدر (Source Page)',
-        en: 'Source Page',
+        ar: 'أُرسل من صفحة',
+        en: 'Sent from page',
       },
       maxLength: 300,
       access: readOnlyFieldAccess,
@@ -609,8 +617,8 @@ export const QuoteRequests: CollectionConfig = withImmutableCreatedAt({
       name: 'consent',
       type: 'checkbox',
       label: {
-        ar: 'الموافقة على سياسة الخصوصية (PDPL)',
-        en: 'Privacy Policy Consent (PDPL)',
+        ar: 'وافق على سياسة الخصوصية',
+        en: 'Agreed to the privacy policy',
       },
       required: true,
       defaultValue: false,
@@ -630,49 +638,17 @@ export const QuoteRequests: CollectionConfig = withImmutableCreatedAt({
       type: 'select',
       label: {
         ar: 'حالة المتابعة',
-        en: 'Workflow Status',
+        en: 'Follow-up status',
       },
       required: true,
       defaultValue: 'new',
       index: true,
       access: workflowFieldAccess,
-      options: [
-        {
-          value: 'new',
-          label: {
-            ar: 'جديد',
-            en: 'New',
-          },
-        },
-        {
-          value: 'contacted',
-          label: {
-            ar: 'تم التواصل',
-            en: 'Contacted',
-          },
-        },
-        {
-          value: 'quoted',
-          label: {
-            ar: 'تم إرسال العرض',
-            en: 'Quoted',
-          },
-        },
-        {
-          value: 'closed',
-          label: {
-            ar: 'مغلق',
-            en: 'Closed',
-          },
-        },
-        {
-          value: 'spam',
-          label: {
-            ar: 'غير مرغوب (Spam)',
-            en: 'Spam',
-          },
-        },
-      ],
+      // P2-T10 §15: the same wording on every screen (see src/admin/quoteLabels.ts).
+      options: QUOTE_REQUEST_STATUS_VALUES.map((value) => ({
+        value,
+        label: { ...QUOTE_STATUS_LABELS[value] },
+      })),
       admin: {
         position: 'sidebar',
         components: {
@@ -685,8 +661,8 @@ export const QuoteRequests: CollectionConfig = withImmutableCreatedAt({
       type: 'relationship',
       relationTo: 'users',
       label: {
-        ar: 'المسؤول المعيّن للمتابعة',
-        en: 'Assigned To',
+        ar: 'المسؤول عن المتابعة',
+        en: 'Assigned to',
       },
       index: true,
       access: workflowFieldAccess,
@@ -698,15 +674,15 @@ export const QuoteRequests: CollectionConfig = withImmutableCreatedAt({
       name: 'internalNotes',
       type: 'textarea',
       label: {
-        ar: 'ملاحظات المبيعات الداخلية (للموظفين فقط)',
-        en: 'Internal Staff Notes (Staff Only)',
+        ar: 'ملاحظات داخلية (للموظفين فقط)',
+        en: 'Internal notes (staff only)',
       },
       maxLength: 3000,
       access: workflowFieldAccess,
       admin: {
         description: {
-          ar: 'ملاحظات داخلية لفريق المبيعات والمهندسين (لا تظهر للعميل أبداً — Q4).',
-          en: 'Internal notes for sales and engineering staff (never exposed publicly — Q4).',
+          ar: 'ملاحظات لفريق المبيعات والمهندسين، لا تظهر للعميل أبداً.',
+          en: 'Notes for the sales and engineering team; the customer never sees them.',
         },
       },
     },
@@ -718,36 +694,17 @@ export const QuoteRequests: CollectionConfig = withImmutableCreatedAt({
       name: 'emailStatus',
       type: 'select',
       label: {
-        ar: 'حالة إشعار البريد الإلكتروني',
-        en: 'Email Notification Status',
+        ar: 'إشعار بريد المبيعات',
+        en: 'Sales e-mail notification',
       },
       required: true,
       defaultValue: 'pending',
       index: true,
       access: readOnlyFieldAccess,
-      options: [
-        {
-          value: 'pending',
-          label: {
-            ar: 'قيد الإرسال',
-            en: 'Pending',
-          },
-        },
-        {
-          value: 'sent',
-          label: {
-            ar: 'تم الإرسال',
-            en: 'Sent',
-          },
-        },
-        {
-          value: 'failed',
-          label: {
-            ar: 'فشل الإرسال',
-            en: 'Failed',
-          },
-        },
-      ],
+      options: QUOTE_EMAIL_STATUS_VALUES.map((value) => ({
+        value,
+        label: { ...QUOTE_EMAIL_STATUS_LABELS[value] },
+      })),
       admin: {
         readOnly: true,
         position: 'sidebar',
@@ -760,8 +717,8 @@ export const QuoteRequests: CollectionConfig = withImmutableCreatedAt({
       name: 'emailAttempts',
       type: 'number',
       label: {
-        ar: 'عدد محاولات إرسال البريد',
-        en: 'Email Delivery Attempts',
+        ar: 'عدد محاولات الإرسال',
+        en: 'Sending attempts',
       },
       defaultValue: 0,
       min: 0,
@@ -775,8 +732,8 @@ export const QuoteRequests: CollectionConfig = withImmutableCreatedAt({
       name: 'emailLastError',
       type: 'textarea',
       label: {
-        ar: 'آخر خطأ في إرسال البريد (مُعقّم)',
-        en: 'Last Email Error (Sanitized)',
+        ar: 'سبب فشل آخر محاولة إرسال',
+        en: 'Why the last sending attempt failed',
       },
       maxLength: 500,
       access: readOnlyFieldAccess,
@@ -804,8 +761,8 @@ export const QuoteRequests: CollectionConfig = withImmutableCreatedAt({
       name: 'ipHash',
       type: 'text',
       label: {
-        ar: 'تجزئة عنوان IP المملحة (SHA-256)',
-        en: 'Salted IP Hash (SHA-256)',
+        ar: 'رمز المرسل (لا يكشف هويته)',
+        en: 'Sender code (anonymised)',
       },
       maxLength: 64,
       index: true,
@@ -813,8 +770,8 @@ export const QuoteRequests: CollectionConfig = withImmutableCreatedAt({
       admin: {
         readOnly: true,
         description: {
-          ar: 'تجزئة SHA-256(IP + IP_HASH_SALT) — لا يتم تخزين عنوان IP الخام أبداً (D2).',
-          en: 'SHA-256(IP + IP_HASH_SALT) — raw IP address is never stored (D2).',
+          ar: 'رمز يُحسب من عنوان شبكة المرسل لمنع الرسائل المتكررة. العنوان نفسه لا يُحفظ أبداً.',
+          en: "A code worked out from the sender's network address, used only to stop repeated sending. The address itself is never stored.",
         },
       },
     },
@@ -822,13 +779,29 @@ export const QuoteRequests: CollectionConfig = withImmutableCreatedAt({
       name: 'userAgent',
       type: 'text',
       label: {
-        ar: 'معرّف المتصفح (User-Agent)',
-        en: 'User-Agent (Truncated 300)',
+        ar: 'المتصفح المستخدم',
+        en: 'Browser used',
       },
       maxLength: 300,
       access: readOnlyFieldAccess,
       admin: {
         readOnly: true,
+      },
+    },
+    // P2-T10 §4: the list shows the date in Makkah time. `withImmutableCreatedAt` keeps this
+    // field read-only, hidden in the form and its access closed, as for every collection.
+    {
+      name: 'createdAt',
+      type: 'date',
+      index: true,
+      label: {
+        ar: 'تاريخ الطلب',
+        en: 'Requested on',
+      },
+      admin: {
+        components: {
+          Cell: '/components/admin/MakkahDateCell#MakkahDateCell',
+        },
       },
     },
   ],

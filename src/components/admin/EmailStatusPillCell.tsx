@@ -2,6 +2,8 @@
 
 import { useTranslation } from '@payloadcms/ui'
 
+import { QUOTE_EMAIL_STATUS_LABELS } from '../../admin/quoteLabels'
+
 export interface AdminCellComponentProps {
   cellData?: unknown
 }
@@ -21,30 +23,21 @@ interface EmailStatusStyleConfig {
 
 export const EMAIL_STATUS_PILL_STYLES: Record<QuoteEmailStatusValue, EmailStatusStyleConfig> = {
   pending: {
-    label: {
-      ar: 'قيد الإرسال',
-      en: 'Pending',
-    },
+    label: QUOTE_EMAIL_STATUS_LABELS.pending,
     background: 'var(--theme-warning-100)',
     border: 'var(--theme-warning-300)',
     color: 'var(--theme-warning-600)',
     dot: 'var(--theme-warning-500)',
   },
   sent: {
-    label: {
-      ar: 'تم الإرسال',
-      en: 'Sent',
-    },
+    label: QUOTE_EMAIL_STATUS_LABELS.sent,
     background: 'var(--theme-success-100)',
     border: 'var(--theme-success-300)',
     color: 'var(--theme-success-600)',
     dot: 'var(--theme-success-500)',
   },
   failed: {
-    label: {
-      ar: 'فشل الإرسال',
-      en: 'Failed',
-    },
+    label: QUOTE_EMAIL_STATUS_LABELS.failed,
     background: 'var(--theme-error-100)',
     border: 'var(--theme-error-300)',
     color: 'var(--theme-error-600)',
