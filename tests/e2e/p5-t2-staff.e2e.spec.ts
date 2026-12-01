@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { type Browser, expect, type Page, test } from '@playwright/test'
 
 import { ensureE2EAdminToken } from './global-setup'
+import { answerQuoteStep1 } from './quote-form-helpers'
 
 /**
  * P5-T2 — staff work a real request in the dashboard: the request comes in through the public form
@@ -13,6 +14,8 @@ const MIN_FILL_WAIT_MS = 3_500
 
 async function submitQuote(page: Page, email: string): Promise<void> {
   await page.goto('/en/contact', { waitUntil: 'networkidle' })
+  // P5-T5 item 5: nothing is pre-selected any more.
+  await answerQuoteStep1(page)
   await page.locator('[data-quote-next="step-1"]').click()
   await expect(page.locator('[data-quote-step="2"]')).toBeVisible()
   await page.locator('#quote-name').fill('P5T2 E2E Visitor')

@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test'
 
 import { ensureE2EAdminToken } from './global-setup'
+import { answerQuoteStep1 } from './quote-form-helpers'
 
 /**
  * P5-T1 — the real quote handler through the real form on a running build.
@@ -11,6 +12,8 @@ const MIN_FILL_WAIT_MS = 3_500
 
 async function fillQuoteForm(page: Page, email: string): Promise<void> {
   await page.goto('/en/contact', { waitUntil: 'networkidle' })
+  // P5-T5 item 5: nothing is pre-selected any more.
+  await answerQuoteStep1(page)
   await page.locator('[data-quote-next="step-1"]').click()
   await expect(page.locator('[data-quote-step="2"]')).toBeVisible()
   await page.locator('#quote-name').fill('P5T1 E2E Visitor')
@@ -88,7 +91,8 @@ test.describe('P5-T1 — quote form saves through the server handler (I6, Z4)', 
     await page.setExtraHTTPHeaders({ 'x-real-ip': '198.51.100.103' })
     const email = `p5t1-bot-${String(Date.now())}@example.test`
     await fillQuoteForm(page, email)
-    await page.locator('#quote-company-website').fill('http://spam.example', { force: true })
+    // P5-T5 item 10 renamed the honeypot so autofill leaves it alone; a bot still finds it.
+    await page.locator('[data-honeypot]').fill('http://spam.example', { force: true })
     await page.waitForTimeout(MIN_FILL_WAIT_MS)
     await page.locator('[data-quote-submit]').click()
     await expect(page.locator('[data-component="message-sent-dialog"]')).toBeVisible()

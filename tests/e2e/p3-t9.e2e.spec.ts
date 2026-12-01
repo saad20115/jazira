@@ -5,6 +5,7 @@ import path from 'node:path'
 import { expect, test } from '@playwright/test'
 
 import { ensureE2EAdminToken } from './global-setup'
+import { answerQuoteStep1 } from './quote-form-helpers'
 
 function readPayloadSecret(): string {
   if (process.env.PAYLOAD_SECRET) {
@@ -57,7 +58,9 @@ test.describe('P3-T9 — Contact Page, 3-Step Quote Form UI, Message Sent Dialog
     )
     await expect(page.locator('iframe')).toHaveCount(0)
 
-    // 2. Step 1 -> Step 2 via keyboard (Enter on "Continue to contact details")
+    // 2. Step 1 -> Step 2 via keyboard (Enter on "Continue to contact details"). P5-T5 item 5:
+    // nothing is pre-selected any more, so the step 1 answers are chosen first.
+    await answerQuoteStep1(page)
     const step1NextBtn = page.locator('[data-quote-next="step-1"]')
     await step1NextBtn.focus()
     await page.keyboard.press('Enter')
