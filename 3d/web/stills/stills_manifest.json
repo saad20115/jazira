@@ -1,0 +1,390 @@
+{
+ "release": "v023b",
+ "derived_from": {
+  "tower.glb": {
+   "bytes": 7124096,
+   "sha256": "d7e975d913a5a018ce670761a4654c8da07950b95645221c439a379f76d763a9"
+  },
+  "tower-lite.glb": {
+   "bytes": 2151664,
+   "sha256": "017367270f596dda41c485bb4892fa16384d6a297fa22a7d92dc95a5aa95a732"
+  },
+  "manifest.json": {
+   "bytes": 11783,
+   "sha256": "3994579499fc5b32581134cb456078789659bfc23502a13dd8324289791b5b49"
+  }
+ },
+ "master_blend": "blend/aljazira_tower_r5c_v022n.blend + blend/scripts/v023_look.py (AJ_WIN=figma, textures_v023b) + v023_cycles_match.py incl. the lobby spill layer, applied in memory (no v023b .blend is saved)",
+ "render": {
+  "engine": "Cycles (OptiX GPU)",
+  "spp": 256,
+  "adaptive_threshold": 0.02,
+  "denoiser": "OptiX",
+  "view_transform": "AgX",
+  "look": "AgX - Medium High Contrast",
+  "exposure": 0.0,
+  "camera": {
+   "hero": "CAM_hero",
+   "ends": "CAM_<s>"
+  },
+  "resolution_master": [
+   2048,
+   2048
+  ],
+  "state_ends": "entered (highlight variant, faded facade / interior, section plane, glow on, fans as static rotors) = render_ends.py, matching the live end"
+ },
+ "downscale": "ffmpeg lanczos from the 1:1 2048 master, no reframing (photo -> live crossfade stays exact)",
+ "encode": "jpg: Blender JPEG writer quality 85 (Standard view, pixels unchanged); webp: ffmpeg libwebp lossy quality 85, compression_level 6, preset photo",
+ "files": [
+  {
+   "name": "fire_end_1440.jpg",
+   "bytes": 279893,
+   "sha256": "d67239fd96bdcddb0fc5da052bdc9f1f83f060686f88005cbf2b1c709cb8f3be",
+   "size": [
+    1440,
+    1440
+   ],
+   "format": "JPEG q85"
+  },
+  {
+   "name": "fire_end_1440.webp",
+   "bytes": 188906,
+   "sha256": "138e697c1bf04eca64537bdd8bae71e6b96c79e4c615e97fbdccf9b0c25d6b46",
+   "size": [
+    1440,
+    1440
+   ],
+   "format": "WebP q85"
+  },
+  {
+   "name": "fire_end_2048.jpg",
+   "bytes": 475177,
+   "sha256": "0273ee2e32cf8427445627b898f2a98cf1a7baea4ac097965b4cf398aa9c44f1",
+   "size": [
+    2048,
+    2048
+   ],
+   "format": "JPEG q85"
+  },
+  {
+   "name": "fire_end_2048.png",
+   "bytes": 5093249,
+   "sha256": "a7a54b5949b61a16d28a944e167ae0ae152654851ad4182629f5cacf31ae9218",
+   "size": [
+    2048,
+    2048
+   ],
+   "format": "PNG (master, 8-bit RGB)"
+  },
+  {
+   "name": "fire_end_2048.webp",
+   "bytes": 296630,
+   "sha256": "98e367fc75adab3491fa811fca35fcfd269dc53a47d92fb99cf2ba7205e2349e",
+   "size": [
+    2048,
+    2048
+   ],
+   "format": "WebP q85"
+  },
+  {
+   "name": "fire_hotspots.json",
+   "bytes": 1126,
+   "sha256": "81bafed09132f052649a3471c947027e9fdac40e92df0cca9c028e88ecadae4a",
+   "format": "JSON hotspots (x, y 0-1 from top-left through CAM_<s>; filter on in_frame)"
+  },
+  {
+   "name": "hero_1440.jpg",
+   "bytes": 312313,
+   "sha256": "9a1504f442dab8709c901a5e4198e7038fbc09beb5027092fde22f8a729e4226",
+   "size": [
+    1440,
+    1440
+   ],
+   "format": "JPEG q85"
+  },
+  {
+   "name": "hero_1440.webp",
+   "bytes": 205952,
+   "sha256": "058f414ed65d7e4f484a616b543392fdd1aee6845a2b2e03e71b915f3ceb5dfc",
+   "size": [
+    1440,
+    1440
+   ],
+   "format": "WebP q85"
+  },
+  {
+   "name": "hero_2048.jpg",
+   "bytes": 558270,
+   "sha256": "08ebe2959e9c7f3db6d364ed5a6526fb1e934f01c4110d1280b31bb01178a1df",
+   "size": [
+    2048,
+    2048
+   ],
+   "format": "JPEG q85"
+  },
+  {
+   "name": "hero_2048.png",
+   "bytes": 5031686,
+   "sha256": "46105277f2284f2ddbc486ab02b822f49e44ba39e29a423cc815779f25678054",
+   "size": [
+    2048,
+    2048
+   ],
+   "format": "PNG (master, 8-bit RGB)"
+  },
+  {
+   "name": "hero_2048.webp",
+   "bytes": 342664,
+   "sha256": "a56959dd08f7382b2432274384380249ef9f7ef210dfbb8cf2891b099066bef7",
+   "size": [
+    2048,
+    2048
+   ],
+   "format": "WebP q85"
+  },
+  {
+   "name": "hero_828.jpg",
+   "bytes": 127735,
+   "sha256": "4f85387d1a8cb0c8335090c357f9188c2e37ff637de8e05332394b2cbd8b60f0",
+   "size": [
+    828,
+    828
+   ],
+   "format": "JPEG q85"
+  },
+  {
+   "name": "hero_828.webp",
+   "bytes": 86404,
+   "sha256": "8d0f015bea3ac3d7ff422dd361e0199a6d96ab981569132aef587078a0e74e09",
+   "size": [
+    828,
+    828
+   ],
+   "format": "WebP q85"
+  },
+  {
+   "name": "hvac_end_1440.jpg",
+   "bytes": 188251,
+   "sha256": "b85cf899441b6d55ae0b4c0a4214320ba75f6e49f2cc4d12881a8c06f8db9925",
+   "size": [
+    1440,
+    1440
+   ],
+   "format": "JPEG q85"
+  },
+  {
+   "name": "hvac_end_1440.webp",
+   "bytes": 94628,
+   "sha256": "1a5f8bd8ad1efda0f0ed38cb008abf9fd284a65f0496c803deeed863356c4525",
+   "size": [
+    1440,
+    1440
+   ],
+   "format": "WebP q85"
+  },
+  {
+   "name": "hvac_end_2048.jpg",
+   "bytes": 315479,
+   "sha256": "ab13caf269d2c819afe2c78d3455a81886d19bfcb897c3791e67c302c6916c0a",
+   "size": [
+    2048,
+    2048
+   ],
+   "format": "JPEG q85"
+  },
+  {
+   "name": "hvac_end_2048.png",
+   "bytes": 4295480,
+   "sha256": "9e9a437491e10f8f1fa34cf8724318567b8fef6e3364c47116f96623f7cef08d",
+   "size": [
+    2048,
+    2048
+   ],
+   "format": "PNG (master, 8-bit RGB)"
+  },
+  {
+   "name": "hvac_end_2048.webp",
+   "bytes": 146670,
+   "sha256": "6cbb4adede9e3e87fd9bd95116a1cccc1b6c0d607ee1d4b361b354f759193d17",
+   "size": [
+    2048,
+    2048
+   ],
+   "format": "WebP q85"
+  },
+  {
+   "name": "hvac_hotspots.json",
+   "bytes": 1114,
+   "sha256": "358fd89560b8edf965897642c7e104135d3a7df0f010ca01af129359681cd854",
+   "format": "JSON hotspots (x, y 0-1 from top-left through CAM_<s>; filter on in_frame)"
+  },
+  {
+   "name": "plumbing_end_1440.jpg",
+   "bytes": 226239,
+   "sha256": "3e943d3ebae9311f5327e728494f6d41ab7a56b83b497040a38b1ab60210315d",
+   "size": [
+    1440,
+    1440
+   ],
+   "format": "JPEG q85"
+  },
+  {
+   "name": "plumbing_end_1440.webp",
+   "bytes": 126386,
+   "sha256": "c7d8c6c0fca1845ef89d802a36966b37f3d7fc35253b45d334f40fffa628ab6f",
+   "size": [
+    1440,
+    1440
+   ],
+   "format": "WebP q85"
+  },
+  {
+   "name": "plumbing_end_2048.jpg",
+   "bytes": 378979,
+   "sha256": "d85c4132ca9814f62d7487eb8af41cb78a42ed5d3528464184acc613c8daecd7",
+   "size": [
+    2048,
+    2048
+   ],
+   "format": "JPEG q85"
+  },
+  {
+   "name": "plumbing_end_2048.png",
+   "bytes": 4488134,
+   "sha256": "c7d41154a0472b6a3279ff903b42288369c5e66378e88d992471c4be809c82aa",
+   "size": [
+    2048,
+    2048
+   ],
+   "format": "PNG (master, 8-bit RGB)"
+  },
+  {
+   "name": "plumbing_end_2048.webp",
+   "bytes": 194090,
+   "sha256": "c2c24d11824b5b72381c02978eb4af49fded0c5301a9e9a8a88c560ed81ce725",
+   "size": [
+    2048,
+    2048
+   ],
+   "format": "WebP q85"
+  },
+  {
+   "name": "plumbing_hotspots.json",
+   "bytes": 1154,
+   "sha256": "50886fce4f4c1a7c700128c6701d559955c28c1976b026665944a3a3c47a6cfc",
+   "format": "JSON hotspots (x, y 0-1 from top-left through CAM_<s>; filter on in_frame)"
+  },
+  {
+   "name": "power_end_1440.jpg",
+   "bytes": 141807,
+   "sha256": "57d9ec53a0d25c9e49043ff212bd39b9cf1b4c6ff63e77e115cdce59e8e048c0",
+   "size": [
+    1440,
+    1440
+   ],
+   "format": "JPEG q85"
+  },
+  {
+   "name": "power_end_1440.webp",
+   "bytes": 63040,
+   "sha256": "3f9fd94752883239c8b5126c7fad9c5ab83f662b2fe87c24abe3cd006d9d4eba",
+   "size": [
+    1440,
+    1440
+   ],
+   "format": "WebP q85"
+  },
+  {
+   "name": "power_end_2048.jpg",
+   "bytes": 238024,
+   "sha256": "a435471ca0603c502c7296a71ae94c94f65c399fa9c1321759243b230d2041a0",
+   "size": [
+    2048,
+    2048
+   ],
+   "format": "JPEG q85"
+  },
+  {
+   "name": "power_end_2048.png",
+   "bytes": 3960193,
+   "sha256": "e44b55e15d8f97160202ca1f320ba684bef45635afd9f42fee6dede9ea47ce72",
+   "size": [
+    2048,
+    2048
+   ],
+   "format": "PNG (master, 8-bit RGB)"
+  },
+  {
+   "name": "power_end_2048.webp",
+   "bytes": 96868,
+   "sha256": "1953201a9b04ec39895bbbc839b1580cc6c3bc5e9bf61b7a744bbea66d894a35",
+   "size": [
+    2048,
+    2048
+   ],
+   "format": "WebP q85"
+  },
+  {
+   "name": "power_hotspots.json",
+   "bytes": 1124,
+   "sha256": "12e2a21c0a34ec5288d7752d43b22833d559fe2e520e135b74543f6676352157",
+   "format": "JSON hotspots (x, y 0-1 from top-left through CAM_<s>; filter on in_frame)"
+  },
+  {
+   "name": "smart_end_1440.jpg",
+   "bytes": 127559,
+   "sha256": "4ac0fd69f94c35290d5b59884d195ae7cc56ee891b0f6cec9e508c681950cd6c",
+   "size": [
+    1440,
+    1440
+   ],
+   "format": "JPEG q85"
+  },
+  {
+   "name": "smart_end_1440.webp",
+   "bytes": 63308,
+   "sha256": "114b19e5c2f77ff05ed0e35236b69c8359b23043ffcf76c24f921234ef1b8816",
+   "size": [
+    1440,
+    1440
+   ],
+   "format": "WebP q85"
+  },
+  {
+   "name": "smart_end_2048.jpg",
+   "bytes": 216580,
+   "sha256": "d13b870cb848f3eea1b2a6228d21c2d30f0b1caaf18f975d1dde56411aa6c3b5",
+   "size": [
+    2048,
+    2048
+   ],
+   "format": "JPEG q85"
+  },
+  {
+   "name": "smart_end_2048.png",
+   "bytes": 3886710,
+   "sha256": "360864e25d6b7e95601c2836e5b656618d51f7813494e10466cf628b5302dc43",
+   "size": [
+    2048,
+    2048
+   ],
+   "format": "PNG (master, 8-bit RGB)"
+  },
+  {
+   "name": "smart_end_2048.webp",
+   "bytes": 98542,
+   "sha256": "c921e813e8769b8f6f293a4b46a9d323c88fa346cb5f1ddb4988c87899bea3d1",
+   "size": [
+    2048,
+    2048
+   ],
+   "format": "WebP q85"
+  },
+  {
+   "name": "smart_hotspots.json",
+   "bytes": 1132,
+   "sha256": "21d75eeee7b8d5fdd1afc15ba8312975327a69054d7eb65b64d06738595a94ba",
+   "format": "JSON hotspots (x, y 0-1 from top-left through CAM_<s>; filter on in_frame)"
+  }
+ ]
+}
