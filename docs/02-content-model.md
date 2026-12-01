@@ -125,11 +125,19 @@ Created only by the server-side quote form handler (Phase 5). Never writable thr
     addresses, URLs and IPs.
   - `resendNotification` is a UI-only field (stores nothing): an admin-only button, shown when
     `emailStatus` is `failed`, calling `POST /api/quote-requests/:id/resend-notification`
-    (admin only on the server; 409 unless the request is `failed`).
-  - `GET /api/quote-requests/export-csv` (admin only) exports the list's current filter and search.
+    (admin only on the server; 409 unless the request is `failed`, or — P2-T10 §9, CTO 2026-12-01 —
+    still `pending` 5 minutes after it was saved with no live notification job, checked under a row lock).
+  - `GET /api/quote-requests/export-csv` (admin only) exports the list's current filter and search,
+    newest first, capped at 5 000 rows (P2-T10 §12, CTO 2026-12-01); a cut file says so in its name and
+    in `X-Export-Truncated`. Times are Makkah time with their offset.
   - Retention runs daily (job `purgeExpiredQuoteRequests`) and deletes only while
     `site-settings.quoteRetentionDeleteEnabled` is on; until then each run is a dry run that logs
     the count. Scheduling adds Payload's system global `payload-jobs-stats`, denied to everyone.
+    The switch shows how many requests it would delete (admin-only
+    `GET /api/quote-requests/retention-preview`, a count only) and asks before it turns on (P2-T10 §13).
+  - The sales e-mail's "Open in dashboard" link goes through `GET /admin-open/quote-requests/<id>`
+    (P2-T10 §10, CTO 2026-12-01): a public page with no data and no database read that sends the
+    browser on to the edit view, so the `SameSite=Strict` cookie (A3) is sent. See `docs/03-security.md` A3.
 
 ### `quote-rate-limits` — hidden (CTO decision 2026-11-10, P5-T1, I6)
 - One row per quote-form submission attempt: `ipHash` (SHA-256 of IP + salt, D2) and `createdAt`.

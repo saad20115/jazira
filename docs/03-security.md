@@ -19,6 +19,10 @@ CTO review checks them one by one. "N/A" must be justified.
 - **A2** `auth.tokenExpiration: 2h`; keep Payload server-side sessions enabled so logout and
   admin-forced logout actually revoke access (verify behaviour in 3.91 and document it).
 - **A3** Cookies: `secure: true` in production, `sameSite: 'Strict'`, `httpOnly` (default).
+  Links from e-mail into `/admin` go through a same-site bounce page (`/admin-open/quote-requests/<id>`,
+  P2-T10 §10, CTO decision 2026-12-01) instead of relaxing `sameSite`: it accepts only a positive integer
+  of up to ten digits (else 404), reads nothing, shows nothing, and is served `no-store`, `noindex` and
+  its own CSP `default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`.
   `auth.useAPIKey: false` (no API keys for users).
 - **A4** Password policy: min 12 characters, enforced server-side in a hook, with a test. Reject the
   top common passwords list (small bundled list, no network call).
