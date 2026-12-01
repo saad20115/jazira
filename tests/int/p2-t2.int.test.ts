@@ -558,6 +558,24 @@ describe('P2-T2 integration suite (videos, brands, stats, materials)', { shuffle
     expect(materialCreate.status).toBe(201)
     const materialId = (materialCreate.body.doc as { id: number }).id
 
+    // R-5 §5: `notes` holds staff remarks; staff read it, the public API never returns it.
+    const staffRead = await callJsonApi({
+      method: 'GET',
+      slug: ['materials', String(materialId)],
+      cookie: `payload-token=${editorToken}`,
+    })
+    expect((staffRead.body as { notes?: string }).notes).toBe(
+      'معتمد وفق مواصفات الشركة السعودية للكهرباء',
+    )
+    const anonymousRead = await callJsonApi({
+      method: 'GET',
+      slug: ['materials', String(materialId)],
+    })
+    expect(anonymousRead.status).toBe(200)
+    expect(anonymousRead.body).not.toHaveProperty('notes')
+    const anonymousList = await callJsonApi({ method: 'GET', slug: ['materials'] })
+    expect(JSON.stringify(anonymousList.body)).not.toContain('معتمد وفق مواصفات')
+
     // 5. Deleting the brand while referenced by the material is blocked with a clear Arabic/English message
     const blockedDelete = await callJsonApi({
       method: 'DELETE',

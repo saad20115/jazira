@@ -1,6 +1,6 @@
 import type { CollectionConfig } from 'payload'
 
-import { isAdminOrEditor } from '../access/index'
+import { isAdminOrEditor, isAdminOrEditorFieldLevel } from '../access/index'
 import {
   createRevalidateAfterChangeHook,
   createRevalidateAfterDeleteHook,
@@ -228,6 +228,11 @@ export const Materials: CollectionConfig = withImmutableCreatedAt({
       localized: true,
       required: false,
       maxLength: 500,
+      // R-5 §5: the seed writes the client-review remarks here ("Client review needed: ..."), and no
+      // public page shows this field, so it is staff-only and never leaves through /api/materials.
+      access: {
+        read: isAdminOrEditorFieldLevel,
+      },
       label: {
         ar: 'ملاحظات',
         en: 'Notes',

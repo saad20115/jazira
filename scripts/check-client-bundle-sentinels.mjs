@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 /**
  * Post-build client bundle sentinel & server-library scanner (`P2-T6 R-6`, `P2-T8 R-12`,
@@ -13,17 +14,48 @@ import path from 'node:path'
  *    never reach `.next/static`.
  */
 
-export const FORBIDDEN_CLIENT_BUNDLE_SENTINELS = [
-  '__ALJAZIRA_SERVER_ONLY_MODULE_SENTINEL_S4_ENV__',
-  '__ALJAZIRA_SERVER_ONLY_MODULE_SENTINEL_S4_IPHASH__',
-  '__ALJAZIRA_SERVER_ONLY_MODULE_SENTINEL_S4_CMS_CLIENT__',
-  '__ALJAZIRA_SERVER_ONLY_MODULE_SENTINEL_S4_API_ERROR__',
-  '__ALJAZIRA_SERVER_ONLY_MODULE_SENTINEL_S4_SEED__',
-  '__ALJAZIRA_SERVER_ONLY_MODULE_SENTINEL_S4_P4_T2__',
-  '__ALJAZIRA_SERVER_ONLY_MODULE_SENTINEL_S4_P4_T2_DATA__',
-  'build-phase-only-ephemeral-payload-secret-not-used-at-runtime-0001',
-  'build-phase-only-ephemeral-ip-hash-salt-not-used-at-runtime-00002',
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+
+const SOURCE_SENTINEL_PATTERNS = [
+  /['"](__ALJAZIRA_SERVER_ONLY_MODULE_SENTINEL_[A-Z0-9_]+__)['"]/g,
+  /['"](build-phase-only-ephemeral-[A-Za-z0-9-]+)['"]/g,
 ]
+
+/**
+ * R-5 §5 (external review 2026-11-19): this list used to be typed here and drifted from the source
+ * (the old build fallbacks, and `..._S4_P4_T2__` for `..._S4_P4_T2_SEED__`), so those values could never
+ * match. It is now read from the source itself: every server-only module sentinel and every build-phase
+ * fallback secret written as a string literal under `src/` (test files excluded).
+ *
+ * @param {string} [srcDir]
+ * @returns {string[]}
+ */
+export function collectServerOnlySentinels(srcDir = path.join(REPO_ROOT, 'src')) {
+  /** @type {Set<string>} */
+  const found = new Set()
+  /** @param {string} dir */
+  function walk(dir) {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name)
+      if (entry.isDirectory()) {
+        walk(full)
+      } else if (/\.(ts|tsx)$/.test(entry.name) && !/\.test\.(ts|tsx)$/.test(entry.name)) {
+        const content = fs.readFileSync(full, 'utf8')
+        for (const pattern of SOURCE_SENTINEL_PATTERNS) {
+          for (const match of content.matchAll(pattern)) {
+            if (match[1]) {
+              found.add(match[1])
+            }
+          }
+        }
+      }
+    }
+  }
+  walk(srcDir)
+  return [...found].sort()
+}
+
+export const FORBIDDEN_CLIENT_BUNDLE_SENTINELS = collectServerOnlySentinels()
 
 export const FORBIDDEN_SERVER_LIBRARY_MARKERS = [
   '@payloadcms/db-postgres',

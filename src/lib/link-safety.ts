@@ -281,3 +281,20 @@ export function serializeJsonLd(value: unknown): string {
     .replace(/\u2028/g, '\\u2028')
     .replace(/\u2029/g, '\\u2029')
 }
+
+/**
+ * R-5 §1: a CSP belongs to the document, so a client-side navigation to Home keeps the CSP of the page
+ * it started on, which has no `'wasm-unsafe-eval'` (`src/security/csp.ts`, H3a), and the live 3D card
+ * cannot decode its model. Every internal link whose target is Home (`/`, `/en`, `/ar`, with or without a
+ * trailing slash, query or hash) must make a full document load, so Home always arrives with its own
+ * policy. Other pages keep client navigation. Must agree with `isHomePagePath` (tested).
+ */
+export function linkNeedsFullDocumentLoad(href: string): boolean {
+  if (!href.startsWith('/') || href.startsWith('//')) {
+    return false
+  }
+  const pathname = href.split(/[?#]/, 1)[0] ?? ''
+  const normalized =
+    pathname.endsWith('/') && pathname.length > 1 ? pathname.slice(0, -1) : pathname
+  return normalized === '/' || normalized === '/en' || normalized === '/ar'
+}

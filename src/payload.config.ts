@@ -35,6 +35,7 @@ import {
 } from './globals'
 import { notifyQuoteRequestTask } from './jobs/notifyQuoteRequest'
 import { purgeExpiredQuoteRequestsTask } from './jobs/purgeExpiredQuoteRequests'
+import { canRunJobs } from './jobs/runAccess'
 import { shouldAutoRunJobs } from './jobs/shouldAutoRun'
 import { ensurePublicErrorMessageAfterError } from './security/apiError'
 import { buildNonBlockingEmailAdapter } from './security/emailAdapter'
@@ -167,7 +168,8 @@ const config = buildConfig({
   email: buildNonBlockingEmailAdapter(),
   jobs: {
     access: {
-      run: isAdminJobAccess,
+      // R-5 §2: admin, or the server cron with JOBS_CRON_SECRET (see src/jobs/runAccess.ts).
+      run: canRunJobs,
       queue: isAdminJobAccess,
       cancel: isAdminJobAccess,
     },

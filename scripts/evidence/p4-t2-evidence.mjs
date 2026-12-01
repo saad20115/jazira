@@ -9,6 +9,11 @@ import { getPayload } from 'payload'
 import payloadConfig from '../../src/payload.config.ts'
 import { SEED_ADMIN_USER } from '../../src/seed/materials.ts'
 import { clearGlobalsReferencesBeforeReseed } from '../../src/seed/p4-t2.ts'
+import {
+  assertDisposableLocalDatabase,
+  requireDeleteConfirmation,
+  requireEvidencePassword,
+} from './_target-guard.mjs'
 
 function getRepoHeaderBlock() {
   const cwd = process.cwd()
@@ -88,6 +93,13 @@ async function run() {
   const port = Number(parsedUrl.port || 3000)
   const baseUrl = BASE_URL_ARG.replace(/\/+$/, '')
 
+  // R-5 §3: every write below goes to DATABASE_URL, so prove it is local and disposable first.
+  assertDisposableLocalDatabase(process.env.DATABASE_URL)
+  if (!skipSeedRuns) {
+    requireDeleteConfirmation(rawArgs)
+  }
+  const editorPassword = requireEvidencePassword('EVIDENCE_ADMIN_PASSWORD')
+
   // 1. Clean Phase 4 collections + global references in DB so Run 1 starts on a clean empty baseline
   const payload = await getPayload({ config: payloadConfig })
   if (!skipSeedRuns) {
@@ -112,7 +124,6 @@ async function run() {
 
   // Ensure an admin user exists for /admin & /api/preview screenshots
   const editorEmail = 'p4t2-editor@aljazira.co'
-  const editorPassword = 'AlJazira!P4T2#EditorPassword2026'
   await payload.delete({
     collection: 'users',
     where: { email: { equals: editorEmail } },

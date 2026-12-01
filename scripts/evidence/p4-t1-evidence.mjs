@@ -8,6 +8,7 @@ import { getPayload } from 'payload'
 
 import payloadConfig from '../../src/payload.config.ts'
 import { buildMaterialsSeedPlan, SEED_ADMIN_USER } from '../../src/seed/materials.ts'
+import { assertDisposableLocalDatabase, requireDeleteConfirmation } from './_target-guard.mjs'
 
 const outDirArg = process.argv.find((a) => a.startsWith('--out-dir='))
 const EVIDENCE_DIR = path.resolve(
@@ -108,6 +109,10 @@ async function run() {
   const nextBin = path.resolve(process.cwd(), 'node_modules/next/dist/bin/next')
   const port = 3141
   const baseUrl = `http://localhost:${String(port)}`
+
+  // R-5 §3: the deletes below go to DATABASE_URL, so prove it is local and disposable first.
+  assertDisposableLocalDatabase(process.env.DATABASE_URL)
+  requireDeleteConfirmation(process.argv)
 
   // 1. Clean materials and brands in DB so Run 1 starts from 0 materials and 0 brands
   const payload = await getPayload({ config: payloadConfig })

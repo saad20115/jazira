@@ -2,7 +2,12 @@ import Link from 'next/link'
 import React from 'react'
 
 import type { SupportedLocale } from '@/i18n'
-import { type CmsLinkDataLike, resolveSafeCmsLinkData, sanitizeCmsHref } from '@/lib/link-safety'
+import {
+  type CmsLinkDataLike,
+  linkNeedsFullDocumentLoad,
+  resolveSafeCmsLinkData,
+  sanitizeCmsHref,
+} from '@/lib/link-safety'
 
 export interface CmsLinkProps extends Omit<React.AnchorHTMLAttributes<HTMLAnchorElement>, 'href'> {
   href?: string | null | undefined
@@ -53,7 +58,8 @@ export function CmsLink({
   const target = openInNewTab ? '_blank' : rest.target
   const rel = resolved.isExternal || openInNewTab ? 'noopener noreferrer' : rest.rel
 
-  if (resolved.isExternal || openInNewTab) {
+  // R-5 §1: Home must arrive with its own CSP (see linkNeedsFullDocumentLoad), so no client navigation.
+  if (resolved.isExternal || openInNewTab || linkNeedsFullDocumentLoad(resolved.href)) {
     return (
       <a {...rest} href={resolved.href} target={target} rel={rel} className={className}>
         {content}

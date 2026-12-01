@@ -3,6 +3,7 @@ import type { JSX, ReactNode } from 'react'
 
 import { CspSafeImage } from '@/components/CspSafeImage'
 import { revealAttributes } from '@/components/Reveal'
+import { linkNeedsFullDocumentLoad } from '@/lib/link-safety'
 
 import styles from './PageHeader.module.css'
 
@@ -88,7 +89,12 @@ export function PageHeader({
                     {index > 0 ? (
                       <span className={styles.breadcrumbDot} aria-hidden="true" />
                     ) : null}
-                    {crumb.href && !isLast ? (
+                    {crumb.href && !isLast && linkNeedsFullDocumentLoad(crumb.href) ? (
+                      // R-5 §1: the Home crumb makes a full document load so Home gets its own CSP.
+                      <a href={crumb.href} className={`${styles.breadcrumbLink} t-label-caps`}>
+                        {crumb.label}
+                      </a>
+                    ) : crumb.href && !isLast ? (
                       <Link href={crumb.href} className={`${styles.breadcrumbLink} t-label-caps`}>
                         {crumb.label}
                       </Link>
