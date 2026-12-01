@@ -686,8 +686,8 @@ export interface QuoteRequest {
    * A code worked out from the sender's network address, used only to stop repeated sending. The address itself is never stored.
    */
   ipHash?: string | null;
-  createdAt: string;
   userAgent?: string | null;
+  createdAt: string;
   updatedAt: string;
 }
 /**
@@ -1184,8 +1184,8 @@ export interface QuoteRequestsSelect<T extends boolean = true> {
   emailAttempts?: T;
   emailLastError?: T;
   ipHash?: T;
-  createdAt?: T;
   userAgent?: T;
+  createdAt?: T;
   updatedAt?: T;
 }
 /**
