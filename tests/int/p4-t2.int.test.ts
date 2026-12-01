@@ -51,6 +51,12 @@ describe(
       DELETE FROM "_privacy_page_v";
       DELETE FROM "privacy_page";
     `)
+      // P2-T10 §14: the seed writes site settings and navigation only while they are empty, so this
+      // suite starts them empty, as on a fresh database (earlier suites may have saved them).
+      await db.execute(sql`
+      DELETE FROM "site_settings";
+      DELETE FROM "navigation";
+    `)
 
       await clearGlobalsReferencesBeforeReseed(payload)
       for (const collection of [
@@ -868,5 +874,64 @@ describe(
         'mode: reseed (--reseed, deleted projects=91, services=10, team=13, stats=5, materials=73, brands=99, media=26)',
       )
     }, 180_000)
+
+    it('P2-T10 §14: a reseed keeps the site settings and navigation an admin filled in', async () => {
+      await payload.updateGlobal({
+        slug: 'site-settings',
+        locale: 'en',
+        data: { phone: '+966 12 345 6789', footerText: 'Typed by the admin.' },
+        context: { disableRevalidate: true },
+        overrideAccess: false,
+        user: SEED_ADMIN_USER,
+      })
+      const navBefore = await payload.findGlobal({
+        slug: 'navigation',
+        locale: 'en',
+        depth: 0,
+        overrideAccess: false,
+        user: SEED_ADMIN_USER,
+      })
+      const header = Array.isArray(navBefore.header) ? navBefore.header : []
+      expect(header.length).toBeGreaterThan(0)
+      await payload.updateGlobal({
+        slug: 'navigation',
+        locale: 'en',
+        data: {
+          header: header.map((row, index) => (index === 0 ? { ...row, label: 'Admin Home' } : row)),
+        },
+        context: { disableRevalidate: true },
+        overrideAccess: false,
+        user: SEED_ADMIN_USER,
+      })
+
+      const summary = await seedP4T2Content(payload, {
+        nodeEnv: 'test',
+        argv: ['node', 'scripts/seed.ts', '--reseed', '--i-understand-this-deletes-content'],
+        reseed: true,
+      })
+
+      const settings = await payload.findGlobal({
+        slug: 'site-settings',
+        locale: 'en',
+        overrideAccess: false,
+        user: SEED_ADMIN_USER,
+      })
+      expect(settings.phone).toBe('+966 12 345 6789')
+      expect(settings.footerText).toBe('Typed by the admin.')
+      const navAfter = await payload.findGlobal({
+        slug: 'navigation',
+        locale: 'en',
+        depth: 0,
+        overrideAccess: false,
+        user: SEED_ADMIN_USER,
+      })
+      expect(Array.isArray(navAfter.header) ? navAfter.header[0]?.label : undefined).toBe(
+        'Admin Home',
+      )
+      expect(summary.globalsSeeded).toMatchObject({ siteSettings: false, navigation: false })
+      expect(formatP4T2SummaryLines(summary).join('\n')).toContain(
+        'globals: site-settings=kept (already filled in), navigation=kept (already filled in)',
+      )
+    }, 240_000)
   },
 )
