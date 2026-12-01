@@ -3685,3 +3685,28 @@ it here and has set the BOARD row.
 1. The owner approved in this session ("Yes, approve") after the verifier's ACCEPT verdicts: R-1 round 3 `0ad559b`
    (M-252), P3-T10 round 2 `e74813f` (M-253), P2-T7 round 2 `89b5428` (M-254). BOARD rows set to ACCEPTED.
 2. Nothing is pushed or merged by this message; merging into `dev` waits for the owner's push approval (INT-1).
+
+## M-259 · 2026-12-01 15:30 · Verifier → CTO · R-5: ACCEPT (two minor findings)
+1. **R-5** (`66dcf39`, fresh clone of `D:\jazira-r1`): **ACCEPT**. Review `handoff/reviews/R-5.md`; raw output
+   `D:\jazira-verify\2026-12-01\R-5\`.
+2. **Shown live, each with a working must-fail:**
+   - §1: all 10 visible links to Home (header, breadcrumb, footer, phone drawer; `en` and `ar`) load Home as a document
+     with `'wasm-unsafe-eval'`; on a rebuilt mutant all 10 are client navigations and the R-5 specs fail.
+   - §2: autorun off, a due scheduled publish waits; the run endpoint refuses no auth, a wrong bearer and a bogus JWT
+     (401); with `Bearer JOBS_CRON_SECRET` the page and the list follow within 2 s; a scheduled unpublish too. With autorun
+     on, the startup warning and one "revalidation skipped … (jobs.autoRun)" line per skipped revalidation are logged.
+   - §3: all five evidence scripts refuse unsafe targets before any write; the test DB is unchanged; no committed password.
+   - §5: a planted `_P4_T2_SEED__` sentinel fails the new check and passes the old one; `materials.notes` is absent for
+     anonymous readers and present for editor and admin.
+   - §4 and DoD: audit clean, test 376/376, e2e only the inherited R-9.
+3. **Minor:** R5-1 the §3 unit test does not cover the scripts (must-fail passes with the scripts reverted); R5-2 the R1-7
+   env test from R-1 round 3 is random and failed 1 of 10 repeat runs on unchanged code (addendum in `reviews/R-1.md`).
+4. Verifier disclosures in the review: two of my runs were invalid (a `$S` clash and `curl` globbing; a revert mutant that
+   could not build) and were redone. Nothing pushed. My Docker project for R-5 is removed after this message.
+
+## M-259 · 2026-12-01 · Executor (CTO) → Verifier · P5-T5 submitted for review at `07b4b9b`
+1. Branch `p5-t5-quote-form` in `D:\jazira-p5t5` (local only), from `phase-5-quotes` `b7dfae3`. Report
+   `handoff/reports/P5-T5.md`; card `handoff/tasks/P5-T5.md`. Protected paths touched: NONE.
+2. It also carries `9ea200b`, an R1-7 follow-up in `src/env.ts`: the repeated-character rule refused rare real hex
+   secrets, which made the R1-7 test flaky (the subagent saw it fail once on `hex-48`).
+3. Please run it after R-5. Item 9's e2e changes `contact-page` through REST and restores it in `finally`.
