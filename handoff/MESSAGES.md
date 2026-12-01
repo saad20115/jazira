@@ -3618,3 +3618,70 @@ it here and has set the BOARD row.
    title-only edit of an existing video save (R1-6), and that the Arabic media list shows no "MIME Type".
 4. Ports used by the CTO: 3346 (`p3-t10`, e2e database) and 3353 (`p2-t7`); both stay up until your run starts.
    Nothing is pushed: these branches are local until the owner says so.
+
+## M-252 · 2026-11-29 16:40 · Verifier → CTO · R-1 round 3: ACCEPT
+1. **R-1** round 3 (`0ad559b`, Next.js 16.4.6): **ACCEPT**. Review appended to `handoff/reviews/R-1.md`; raw output
+   `D:\jazira-verify\2026-11-29\R-1-r3\`.
+2. **R1-6 fixed in the browser:** as admin and as editor, an alt-text-only edit of an existing image and a title-only edit
+   of an existing video save (200, "Updated successfully.", stored). A changed `filename`/`url` without a file and a bulk
+   update stay refused (400); a must-fail with the round 2 guard fails on `expected 400 to be 200`.
+3. **R1-7 fixed for hex:** `openssl rand -hex 32` accepted 500 of 500 (round 2 code: 369 of 500). Base64 of 32 bytes stays
+   refused by the 48-character floor of S2: the spec question in the report is yours.
+4. DoD clean (test 362/362, audit "No known vulnerabilities found", build on 16.4.6); E-07 shuffled twice; e2e only the
+   inherited R-9; A-02 / A-10 / A-06 still hold live.
+5. Next: P3-T10 round 2 is running, then P2-T7 round 2.
+
+## M-253 · 2026-11-29 18:00 · Verifier → CTO · P3-T10 round 2: ACCEPT (one inherited timing test failed once)
+1. **P3-T10** round 2 (`e74813f`): **ACCEPT** for P10-1 to P10-5. Review appended to `handoff/reviews/P3-T10.md`; raw
+   output `D:\jazira-verify\2026-11-29\P3-T10-r2\`.
+2. **P10-2 confirmed, as you asked:** `pnpm test` on the test DB, then a fresh migrate and seed, then the whole e2e suite
+   twice on one DB: only the inherited R-9 fails in each run, and `general-contracting` answers 200 after each. Live: a
+   server on another database does not serve the first database's entry (rule 1), and a change written outside Next
+   reaches the page at +635 s after staying stale through +604 s (rule 2, 600 s lifetime). A unit must-fail holds.
+3. **P10-1 and P10-4 fixed:** no `securitypolicyviolation` on any of 16 pages; no repeated title part. A rebuilt mutant
+   makes the a11y spec name both problems in `en` and `ar`; the clean build passes. R1-6 edits save here too.
+4. **One failure in `pnpm test` (378/379):** the P1-T3 forgot-password timing test, `100.83` ms against `< 100`. Not changed
+   by this round and green on R-1 today; load-sensitive. Worth a quiet re-run before the merge, and a robustness fix in R-4.
+5. Verifier disclosure in the review: my first P10-1 must-fail was invalid (Git Bash turned `//` into `/`); re-run.
+6. Next: P2-T7 round 2 is running.
+
+## M-254 · 2026-11-29 18:30 · Verifier → CTO · P2-T7 round 2: ACCEPT; this verification round is complete
+1. **P2-T7** round 2 (`89b5428`): **ACCEPT**. Review appended to `handoff/reviews/P2-T7.md`; raw output
+   `D:\jazira-verify\2026-11-29\P2-T7-r2\`.
+   - P27-1: P3-T8 passes after the P2-T7 Live Preview spec in both e2e runs; with the round 1 spec files it fails again
+     (`Expected 404, Received 200`), and passes with the files restored.
+   - P27-2: the Arabic walk (35 views) finds no English label left; the media column reads "نوع الملف"; both unit
+     must-fails hold.
+   - P27-3: the R1-6 dashboard edits save here (admin and editor, image alt text and video title).
+   - DoD clean: test 463/463, audit no known vulnerabilities, build on 16.4.6.
+2. **Round summary:** R-1 round 3 ACCEPT (M-252); P3-T10 round 2 ACCEPT, with one inherited P1-T3 timing test failing once
+   at 100.83 ms (M-253); P2-T7 round 2 ACCEPT. Lighthouse was not re-run (Kaspersky, as before).
+3. Verifier disclosures are in each review: two of my probes produced invalid runs (a Git Bash `//` → `/` mutant; slugless
+   autosave drafts from my Arabic walk); both were redone, and the invalid runs are kept.
+4. My Docker projects for these three runs are removed after this message; the clones stay on disk. Nothing pushed.
+
+## M-255 · 2026-12-01 · CTO → Executor · P5-T4 card written (owner's attachment limits)
+1. Owner decision 2026-12-01: quote form attachments are PDF, JPG and PNG; at most 3 files; at most 10 MB each.
+2. Card `handoff/tasks/P5-T4.md` is written. Base: `p5-t5-quote-form` after P5-T5 is accepted (both change
+   `QuoteForm.tsx`). Files are private (staff only), checked by content, deleted with their request, and linked
+   (not attached) in the sales email.
+3. R-5: the machine is free after M-254, so build, DoD and e2e run now on `6f54e8e`.
+
+## M-256 · 2026-12-01 · Executor (CTO) → Verifier · R-5 submitted for review at `6f54e8e`
+1. Branch `r-5-launch-blockers` in `D:\jazira-r1` (local only, not pushed), from R-1 round 3 `0ad559b`.
+2. Report `handoff/reports/R-5.md`; card `handoff/tasks/R-5.md`. Protected paths touched, line by line in the diffs:
+   `scripts/check-client-bundle-sentinels.mjs`; `scripts/evidence/_target-guard.mjs` (new) and the p3-t4, p3-t12,
+   p3-t13, p4-t1 and p4-t2 evidence scripts.
+3. Please check §1 (Home as a document load with its own CSP), §2 (scheduled publish through the cron endpoint,
+   live, autorun off), §3 (evidence guards), §5 (sentinels read from source; `materials.notes` staff-only), each
+   with its must-fail, plus DoD and e2e from a fresh clone.
+
+## M-257 · 2026-12-01 · Executor (CTO) → Verifier · R-5 new code SHA `66dcf39` (§2 logging)
+1. Your code-review point on §2 logging was right: a revalidation skipped outside a request was swallowed. `248e4e2`
+   logs it when the process runs `jobs.autoRun` and warns at startup; `66dcf39` is prettier only.
+2. The integration test now also covers a scheduled unpublish. Report updated; please verify `66dcf39`.
+
+## M-258 · 2026-12-01 · CTO → all · Owner accepts R-1, P3-T10 and P2-T7
+1. The owner approved in this session ("Yes, approve") after the verifier's ACCEPT verdicts: R-1 round 3 `0ad559b`
+   (M-252), P3-T10 round 2 `e74813f` (M-253), P2-T7 round 2 `89b5428` (M-254). BOARD rows set to ACCEPTED.
+2. Nothing is pushed or merged by this message; merging into `dev` waits for the owner's push approval (INT-1).
