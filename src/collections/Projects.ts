@@ -55,56 +55,56 @@ export type ProjectScope = (typeof PROJECT_SCOPE_VALUES)[number]
 export const PROJECT_SCOPE_OPTIONS = [
   {
     label: {
-      ar: 'الأعمال الكهروميكانيكية (MEP)',
+      ar: 'الأعمال الكهروميكانيكية',
       en: 'MEP Works',
     },
     value: 'mep',
   },
   {
     label: {
-      ar: 'التكييف والتهوية (HVAC)',
+      ar: 'التكييف والتهوية',
       en: 'HVAC & Ventilation',
     },
     value: 'hvac',
   },
   {
     label: {
-      ar: 'مكافحة الحريق (Fire-Fighting)',
+      ar: 'مكافحة الحريق',
       en: 'Fire-Fighting',
     },
     value: 'fire-fighting',
   },
   {
     label: {
-      ar: 'الأعمال الصحية والسباكة (Plumbing)',
+      ar: 'الأعمال الصحية والسباكة',
       en: 'Plumbing & Sanitary',
     },
     value: 'plumbing',
   },
   {
     label: {
-      ar: 'الأعمال الكهربائية (Electrical)',
+      ar: 'الأعمال الكهربائية',
       en: 'Electrical Works',
     },
     value: 'electrical',
   },
   {
     label: {
-      ar: 'التيار الخفيف (Low-Current / ELV)',
+      ar: 'التيار الخفيف',
       en: 'Low-Current (ELV)',
     },
     value: 'low-current',
   },
   {
     label: {
-      ar: 'مراكز البيانات (Data Center)',
+      ar: 'مراكز البيانات',
       en: 'Data Center',
     },
     value: 'data-center',
   },
   {
     label: {
-      ar: 'الأعمال المدنية (Civil)',
+      ar: 'الأعمال المدنية',
       en: 'Civil Works',
     },
     value: 'civil',
@@ -646,7 +646,7 @@ export const Projects: CollectionConfig = withImmutableCreatedAt({
       tabs: [
         {
           label: {
-            ar: 'المحتوى (Content)',
+            ar: 'المحتوى',
             en: 'Content',
           },
           fields: [
@@ -675,35 +675,35 @@ export const Projects: CollectionConfig = withImmutableCreatedAt({
               options: [
                 {
                   label: {
-                    ar: 'الأعمال الكهروميكانيكية (MEP)',
+                    ar: 'الأعمال الكهروميكانيكية',
                     en: 'MEP Contracting',
                   },
                   value: 'mep',
                 },
                 {
                   label: {
-                    ar: 'أنظمة مكافحة الحريق (Fire-Fighting)',
+                    ar: 'أنظمة مكافحة الحريق',
                     en: 'Fire-Fighting Systems',
                   },
                   value: 'fire-fighting',
                 },
                 {
                   label: {
-                    ar: 'أنظمة التيار الخفيف (Low-Current / ELV)',
+                    ar: 'أنظمة التيار الخفيف',
                     en: 'Low-Current (ELV) Systems',
                   },
                   value: 'low-current',
                 },
                 {
                   label: {
-                    ar: 'مراكز البيانات (Data Center)',
+                    ar: 'مراكز البيانات',
                     en: 'Data Center Infrastructure',
                   },
                   value: 'data-center',
                 },
                 {
                   label: {
-                    ar: 'الأعمال المدنية والكهروميكانيكية (Civil & MEP)',
+                    ar: 'الأعمال المدنية والكهروميكانيكية',
                     en: 'Civil & MEP Works',
                   },
                   value: 'civil-mep',
@@ -872,7 +872,7 @@ export const Projects: CollectionConfig = withImmutableCreatedAt({
               overrides: {
                 admin: {
                   description: {
-                    ar: 'الشرح التفصيلي للمشروع والتحديات الهندسية والحلول المنفذة (العناوين h2–h4، القوائم، الاقتباسات، الروابط الآمنة، والصور).',
+                    ar: 'الشرح التفصيلي للمشروع والتحديات الهندسية والحلول المنفذة (عناوين، قوائم، اقتباسات، روابط آمنة، وصور).',
                     en: 'Detailed case study covering engineering challenges and executed solutions (h2–h4, lists, blockquotes, safe links, and media uploads).',
                   },
                 },
@@ -882,7 +882,7 @@ export const Projects: CollectionConfig = withImmutableCreatedAt({
         },
         {
           label: {
-            ar: 'الوسائط (Media)',
+            ar: 'الوسائط',
             en: 'Media',
           },
           fields: [
@@ -973,12 +973,12 @@ export const Projects: CollectionConfig = withImmutableCreatedAt({
               required: false,
               maxLength: 2048,
               label: {
-                ar: 'رابط فيديو خارجي (YouTube / Vimeo)',
+                ar: 'رابط فيديو خارجي',
                 en: 'External Video URL (YouTube / Vimeo)',
               },
               admin: {
                 description: {
-                  ar: 'رابط فيديو خارجي عبر HTTPS من YouTube أو Vimeo فقط (يتعارض مع رفع ملف فيديو داخلي أعلاه).',
+                  ar: 'رابط فيديو خارجي آمن من يوتيوب أو فيميو فقط (يتعارض مع رفع ملف فيديو داخلي أعلاه).',
                   en: 'External HTTPS video URL from YouTube or Vimeo only (mutually exclusive with self-hosted video above).',
                 },
               },
@@ -1016,7 +1016,7 @@ export const Projects: CollectionConfig = withImmutableCreatedAt({
         },
         {
           label: {
-            ar: 'التفاصيل والمخرجات (Details)',
+            ar: 'التفاصيل والمخرجات',
             en: 'Details',
           },
           fields: [
@@ -1100,7 +1100,7 @@ export const Projects: CollectionConfig = withImmutableCreatedAt({
         },
         {
           label: {
-            ar: 'تحسين محركات البحث (SEO)',
+            ar: 'تحسين محركات البحث',
             en: 'SEO',
           },
           fields: [seoGroupField()],
@@ -1117,14 +1117,14 @@ export const Projects: CollectionConfig = withImmutableCreatedAt({
       options: [
         {
           label: {
-            ar: 'مكتمل (Completed)',
+            ar: 'مكتمل',
             en: 'Completed',
           },
           value: 'completed',
         },
         {
           label: {
-            ar: 'قيد التنفيذ (In Progress)',
+            ar: 'قيد التنفيذ',
             en: 'In Progress',
           },
           value: 'in-progress',

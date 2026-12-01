@@ -31,13 +31,13 @@ export function getEffectiveAllowedProtocols(
 
 export const INTERNAL_ROUTE_OPTIONS = [
   { value: '/', label: { en: 'Home (/)', ar: 'الرئيسية (/)' } },
-  { value: '/services', label: { en: 'Services (/services)', ar: 'خدماتنا (/services)' } },
-  { value: '/about', label: { en: 'About Us (/about)', ar: 'من نحن (/about)' } },
-  { value: '/projects', label: { en: 'Projects (/projects)', ar: 'مشاريعنا (/projects)' } },
-  { value: '/contact', label: { en: 'Contact Us (/contact)', ar: 'تواصل معنا (/contact)' } },
+  { value: '/services', label: { en: 'Services (/services)', ar: 'خدماتنا' } },
+  { value: '/about', label: { en: 'About Us (/about)', ar: 'من نحن' } },
+  { value: '/projects', label: { en: 'Projects (/projects)', ar: 'مشاريعنا' } },
+  { value: '/contact', label: { en: 'Contact Us (/contact)', ar: 'تواصل معنا' } },
   {
     value: '/privacy',
-    label: { en: 'Privacy Policy (/privacy)', ar: 'سياسة الخصوصية (/privacy)' },
+    label: { en: 'Privacy Policy (/privacy)', ar: 'سياسة الخصوصية' },
   },
   { value: 'custom', label: { en: 'Custom Internal Path', ar: 'مسار داخلي مخصص' } },
 ] as const

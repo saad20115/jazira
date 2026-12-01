@@ -30,7 +30,7 @@ export interface DefaultInteractiveSystemItem {
 
 export const DEFAULT_INTERACTIVE_SYSTEMS_AR: readonly DefaultInteractiveSystemItem[] = [
   {
-    title: 'التكييف والمياه المبردة (HVAC)',
+    title: 'التكييف والمياه المبردة',
     text: 'المبردات (Chillers)، وحدات مناولة الهواء (AHUs)، وحدات ملف ومروحة (FCUs)، أنظمة VRF، مجاري الهواء، سحب الدخان، تضغيط السلالم وغرف التبريد — مع الفحص والضبط والموازنة (TAB) قبل التسليم.',
     shot: 'hvac',
     disciplines: ['hvac'],
@@ -231,13 +231,13 @@ export const HomePage: GlobalConfig = withPublishableGlobal({
   slug: 'home-page',
   dbName: 'home_page',
   label: {
-    ar: 'الصفحة الرئيسية (Home Page)',
+    ar: 'الصفحة الرئيسية',
     en: 'Home Page',
   },
   admin: {
     group: PAGES_ADMIN_GROUP,
     description: {
-      ar: 'محتوى وأقسام الصفحة الرئيسية مرتبة حسب تصميم Figma، مع إمكانية إظهار أو إخفاء كل قسم.',
+      ar: 'محتوى وأقسام الصفحة الرئيسية مرتبة حسب التصميم المعتمد، مع إمكانية إظهار أو إخفاء كل قسم.',
       en: 'Home page sections in Figma order, each with an enable/disable toggle and draft/publish workflow.',
     },
   },
@@ -256,7 +256,7 @@ export const HomePage: GlobalConfig = withPublishableGlobal({
       name: 'hero',
       type: 'group',
       label: {
-        ar: 'قسم الواجهة الرئيسية (Hero)',
+        ar: 'قسم الواجهة الرئيسية',
         en: 'Hero Section',
       },
       fields: [
@@ -276,7 +276,7 @@ export const HomePage: GlobalConfig = withPublishableGlobal({
           required: false,
           maxLength: 120,
           label: {
-            ar: 'الوسم العلوي الصغير (Eyebrow)',
+            ar: 'الوسم العلوي الصغير',
             en: 'Eyebrow Label',
           },
         },
@@ -287,7 +287,7 @@ export const HomePage: GlobalConfig = withPublishableGlobal({
           required: false,
           maxLength: 200,
           label: {
-            ar: 'العنوان الرئيسي (Hero Title)',
+            ar: 'العنوان الرئيسي',
             en: 'Hero Title',
           },
         },
@@ -298,7 +298,7 @@ export const HomePage: GlobalConfig = withPublishableGlobal({
           required: false,
           maxLength: 200,
           label: {
-            ar: 'الجزء الذهبي المميز من العنوان (Hero Accent Title — سطر ثانٍ)',
+            ar: 'الجزء الذهبي المميز من العنوان (سطر ثانٍ)',
             en: 'Hero Accent Title (Gold Second Line)',
           },
         },
@@ -309,7 +309,7 @@ export const HomePage: GlobalConfig = withPublishableGlobal({
           required: false,
           maxLength: 500,
           label: {
-            ar: 'الوصف التمهيدي للواجهة (Subtitle)',
+            ar: 'الوصف التمهيدي للواجهة',
             en: 'Hero Subtitle',
           },
         },
@@ -371,7 +371,7 @@ export const HomePage: GlobalConfig = withPublishableGlobal({
       name: 'whoWeAre',
       type: 'group',
       label: {
-        ar: 'قسم من نحن (Who We Are)',
+        ar: 'قسم من نحن',
         en: 'Who We Are Section',
       },
       fields: [
@@ -390,7 +390,7 @@ export const HomePage: GlobalConfig = withPublishableGlobal({
           relationTo: 'stats',
           required: false,
           label: {
-            ar: 'الرقم البارز على الصورة (Badge Stat — من مجموعة الأرقام)',
+            ar: 'الرقم البارز على الصورة (من مجموعة الأرقام)',
             en: 'Badge Stat (Relationship to Stats)',
           },
         },
@@ -401,7 +401,7 @@ export const HomePage: GlobalConfig = withPublishableGlobal({
           required: false,
           maxLength: 120,
           label: {
-            ar: 'الوسم العلوي الصغير (Eyebrow — من نحن)',
+            ar: 'الوسم العلوي الصغير (من نحن)',
             en: 'Eyebrow Label (Who We Are)',
           },
         },
@@ -453,7 +453,7 @@ export const HomePage: GlobalConfig = withPublishableGlobal({
       sectionIntroGroup({
         name: 'coreServices',
         label: {
-          ar: 'قسم خدماتنا الأساسية (Core Services)',
+          ar: 'قسم خدماتنا الأساسية',
           en: 'Core Services Section',
         },
         extraFields: [
@@ -461,7 +461,7 @@ export const HomePage: GlobalConfig = withPublishableGlobal({
             name: 'button',
             required: false,
             label: {
-              ar: 'زر عرض جميع الخدمات (View All Services)',
+              ar: 'زر عرض جميع الخدمات',
               en: 'View All Services Button',
             },
           }),
@@ -474,7 +474,7 @@ export const HomePage: GlobalConfig = withPublishableGlobal({
       sectionIntroGroup({
         name: 'interactiveSystems',
         label: {
-          ar: 'قسم الأنظمة الهندسية التفاعلية والمجسم ثلاثي الأبعاد (Interactive Systems)',
+          ar: 'قسم الأنظمة الهندسية التفاعلية والمجسم ثلاثي الأبعاد',
           en: 'Interactive Systems & 3D Model Section',
         },
         extraFields: [
@@ -546,29 +546,29 @@ export const HomePage: GlobalConfig = withPublishableGlobal({
                 enumName: 'enum_hp_int_sys_shot',
                 required: true,
                 label: {
-                  ar: 'اللقطة السينمائية في المجسم (Shot — فريدة لكل نظام)',
+                  ar: 'اللقطة السينمائية في المجسم (فريدة لكل نظام)',
                   en: 'Cinematic Shot (Unique per System)',
                 },
                 options: [
                   {
-                    label: { ar: 'التكييف والمياه المبردة (HVAC)', en: 'HVAC (hvac)' },
+                    label: { ar: 'التكييف والمياه المبردة', en: 'HVAC (hvac)' },
                     value: 'hvac',
                   },
                   {
-                    label: { ar: 'مكافحة الحريق والإنذار (Fire)', en: 'Fire Fighting (fire)' },
+                    label: { ar: 'مكافحة الحريق والإنذار', en: 'Fire Fighting (fire)' },
                     value: 'fire',
                   },
                   {
-                    label: { ar: 'السباكة والصرف والمياه (Plumbing)', en: 'Plumbing (plumbing)' },
+                    label: { ar: 'السباكة والصرف والمياه', en: 'Plumbing (plumbing)' },
                     value: 'plumbing',
                   },
                   {
-                    label: { ar: 'توزيع الطاقة والإنارة (Power)', en: 'Power & Lighting (power)' },
+                    label: { ar: 'توزيع الطاقة والإنارة', en: 'Power & Lighting (power)' },
                     value: 'power',
                   },
                   {
                     label: {
-                      ar: 'الأنظمة الذكية والتيار الخفيف (Smart)',
+                      ar: 'الأنظمة الذكية والتيار الخفيف',
                       en: 'Smart & ELV (smart)',
                     },
                     value: 'smart',
@@ -583,7 +583,7 @@ export const HomePage: GlobalConfig = withPublishableGlobal({
                 hasMany: true,
                 required: true,
                 label: {
-                  ar: 'التخصصات المرتبطة من المشاريع (Disciplines -> Related Projects)',
+                  ar: 'التخصصات المرتبطة من المشاريع',
                   en: 'Linked Project Scope Disciplines',
                 },
                 options: [...PROJECT_SCOPE_OPTIONS],
@@ -597,7 +597,7 @@ export const HomePage: GlobalConfig = withPublishableGlobal({
             required: false,
             filterOptions: () => true,
             label: {
-              ar: 'الصورة الثابتة للمبنى (Hero Image — بديل عند عدم تفعيل العرض الحي)',
+              ar: 'الصورة الثابتة للمبنى (بديل عند عدم تفعيل العرض الحي)',
               en: 'Overview Hero Render Image (Fallback Still)',
             },
           },
@@ -619,7 +619,7 @@ export const HomePage: GlobalConfig = withPublishableGlobal({
             required: false,
             maxLength: 120,
             label: {
-              ar: 'نص زر فتح المجسم التفاعلي ثلاثي الأبعاد (Live 3D Model Label)',
+              ar: 'نص زر فتح المجسم التفاعلي ثلاثي الأبعاد',
               en: 'Live 3D Model Button Label',
             },
           },
@@ -632,7 +632,7 @@ export const HomePage: GlobalConfig = withPublishableGlobal({
       name: 'statsSection',
       type: 'group',
       label: {
-        ar: 'قسم أرقامنا وإنجازاتنا — ثقة رواد الصناعة (Stats Section)',
+        ar: 'قسم أرقامنا وإنجازاتنا — ثقة رواد الصناعة',
         en: 'Trusted by Industry Leaders (Stats Section)',
       },
       fields: [
@@ -704,7 +704,7 @@ export const HomePage: GlobalConfig = withPublishableGlobal({
       sectionIntroGroup({
         name: 'featuredProjects',
         label: {
-          ar: 'قسم المشاريع المميزة (Featured Projects)',
+          ar: 'قسم المشاريع المميزة',
           en: 'Featured Projects Section',
         },
         extraFields: [
@@ -712,7 +712,7 @@ export const HomePage: GlobalConfig = withPublishableGlobal({
             name: 'button',
             required: false,
             label: {
-              ar: 'زر استعراض جميع المشاريع (View All Projects)',
+              ar: 'زر استعراض جميع المشاريع',
               en: 'View All Projects Button',
             },
           }),
@@ -725,7 +725,7 @@ export const HomePage: GlobalConfig = withPublishableGlobal({
       sectionIntroGroup({
         name: 'partners',
         label: {
-          ar: 'قسم شركاء النجاح والعلامات المعتمدة (Trusted Partners)',
+          ar: 'قسم شركاء النجاح والعلامات المعتمدة',
           en: 'Trusted Partners Section',
         },
       }),
@@ -736,7 +736,7 @@ export const HomePage: GlobalConfig = withPublishableGlobal({
       ctaGroup({
         name: 'cta',
         label: {
-          ar: 'قسم الدعوة للتواصل وطلب عرض سعر (CTA)',
+          ar: 'قسم الدعوة للتواصل وطلب عرض سعر',
           en: 'Call to Action Section (CTA)',
         },
       }),

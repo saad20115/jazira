@@ -56,7 +56,7 @@ export function sectionIntroFields(options: SectionIntroFieldsOptions = {}): Fie
       required: false,
       maxLength: eyebrowMaxLength,
       label: {
-        ar: 'الوسم العلوي الصغير (Eyebrow)',
+        ar: 'الوسم العلوي الصغير',
         en: 'Eyebrow Label',
       },
       validate: (val: unknown) => {
@@ -102,7 +102,7 @@ export function sectionIntroFields(options: SectionIntroFieldsOptions = {}): Fie
       required: false,
       maxLength: introMaxLength,
       label: {
-        ar: 'النص التمهيدي للقسم (Intro)',
+        ar: 'النص التمهيدي للقسم',
         en: 'Section Intro Text',
       },
       validate: (val: unknown) => {

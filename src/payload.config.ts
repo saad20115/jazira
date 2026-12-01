@@ -40,6 +40,21 @@ import { ensurePublicErrorMessageAfterError } from './security/apiError'
 import { buildNonBlockingEmailAdapter } from './security/emailAdapter'
 import { MAX_MEDIA_FILE_SIZE_BYTES } from './security/uploadValidation'
 
+/** P2-T10 §15 — the Arabic words for a document's publishing state, on every screen. */
+export const ARABIC_VERSION_STATUS_WORDING = {
+  draft: 'مسودة',
+  published: 'منشور',
+  changed: 'منشور، وفيه تعديلات لم تُنشر بعد',
+  unpublished: 'غير منشور',
+  currentDraft: 'المسودة الحالية',
+  currentlyPublished: 'منشور حالياً',
+  currentPublishedVersion: 'النسخة المنشورة الحالية',
+  draftHasPublishedVersion: 'مسودة (لها نسخة منشورة)',
+  previouslyDraft: 'كان مسودة',
+  previouslyPublished: 'كان منشوراً',
+  saveDraft: 'حفظ المسودة',
+} as const
+
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
 
@@ -142,6 +157,10 @@ const config = buildConfig({
         fields: {
           toggleBlock: 'إظهار أو إخفاء الكتلة',
         },
+        // P2-T10 §15: one wording per publishing state, the same as the dashboard home uses
+        // ("مسودة" / "مسودات", "منشور"). Payload 3.91 spells draft two ways (مسودّة / مسودة) and
+        // names the published state with a verb ("تمّ النّشر").
+        version: ARABIC_VERSION_STATUS_WORDING,
       },
     },
   },

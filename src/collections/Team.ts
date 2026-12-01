@@ -168,14 +168,14 @@ export const Team: CollectionConfig = withImmutableCreatedAt({
         {
           value: 'leadership',
           label: {
-            ar: 'القيادة التنفيذية (Leadership — بطاقات مصورة)',
+            ar: 'القيادة التنفيذية (بطاقات مصورة)',
             en: 'Leadership (Animated photo cards)',
           },
         },
         {
           value: 'staff',
           label: {
-            ar: 'فريق العمل (Staff — شريط متحرك)',
+            ar: 'فريق العمل (شريط متحرك)',
             en: 'Staff (Moving marquee)',
           },
         },
@@ -283,14 +283,14 @@ export const Team: CollectionConfig = withImmutableCreatedAt({
       name: 'linkedin',
       type: 'text',
       label: {
-        ar: 'رابط لينكدإن (LinkedIn)',
+        ar: 'رابط لينكدإن',
         en: 'LinkedIn URL',
       },
       validate: (value: unknown) => validateLinkedInUrl(value),
       admin: {
         placeholder: 'https://www.linkedin.com/in/...',
         description: {
-          ar: 'رابط الملف الشخصي على موقع linkedin.com (اختياري).',
+          ar: 'رابط الملف الشخصي على لينكدإن (اختياري).',
           en: 'Profile URL on linkedin.com (optional).',
         },
       },

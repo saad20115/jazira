@@ -126,7 +126,7 @@ export const Stats: CollectionConfig = withImmutableCreatedAt({
       },
       admin: {
         description: {
-          ar: 'وصف الإحصائية باللغتين العربية والإنجليزية (مثال: عاماً من الخبرة الهندسية / Years of Engineering Excellence).',
+          ar: 'وصف الإحصائية باللغتين العربية والإنجليزية (مثال: عاماً من الخبرة الهندسية).',
           en: 'Metric caption in Arabic and English (e.g., Years of Engineering Excellence).',
         },
       },

@@ -32,28 +32,28 @@ export const MATERIAL_SYSTEM_OPTIONS = [
   {
     value: 'electrical',
     label: {
-      ar: 'الأنظمة الكهربائية (Electrical)',
+      ar: 'الأنظمة الكهربائية',
       en: 'Electrical',
     },
   },
   {
     value: 'mechanical',
     label: {
-      ar: 'الأنظمة الميكانيكية (Mechanical)',
+      ar: 'الأنظمة الميكانيكية',
       en: 'Mechanical',
     },
   },
   {
     value: 'structural',
     label: {
-      ar: 'الأعمال الإنشائية (Structural)',
+      ar: 'الأعمال الإنشائية',
       en: 'Structural',
     },
   },
   {
     value: 'architectural',
     label: {
-      ar: 'الأعمال المعمارية (Architectural)',
+      ar: 'الأعمال المعمارية',
       en: 'Architectural',
     },
   },

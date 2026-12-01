@@ -27,7 +27,7 @@ function buildMissionOrVisionSubgroup(options: {
         required: false,
         maxLength: 120,
         label: {
-          ar: 'الوسم العلوي الصغير (Eyebrow)',
+          ar: 'الوسم العلوي الصغير',
           en: 'Eyebrow Label',
         },
       },
@@ -99,13 +99,13 @@ export const AboutPage: GlobalConfig = withPublishableGlobal({
   slug: 'about-page',
   dbName: 'about_page',
   label: {
-    ar: 'صفحة من نحن (About Page)',
+    ar: 'صفحة من نحن',
     en: 'About Us Page',
   },
   admin: {
     group: PAGES_ADMIN_GROUP,
     description: {
-      ar: 'محتوى وأقسام صفحة من نحن مرتبة حسب تصميم Figma (ترويسة الصفحة، قصتنا، نقاط القوة، الرسالة والرؤية، وفريق العمل).',
+      ar: 'محتوى وأقسام صفحة من نحن مرتبة حسب التصميم المعتمد (ترويسة الصفحة، قصتنا، نقاط القوة، الرسالة والرؤية، وفريق العمل).',
       en: 'About Us page sections in Figma order (Page Header, Our Story, Core Strengths, Mission & Vision, Meet Our Team, and SEO).',
     },
   },
@@ -123,7 +123,7 @@ export const AboutPage: GlobalConfig = withPublishableGlobal({
       pageHeaderGroup({
         name: 'pageHeader',
         label: {
-          ar: 'ترويسة صفحة من نحن (Page Header)',
+          ar: 'ترويسة صفحة من نحن',
           en: 'Page Header Section',
         },
       }),
@@ -134,7 +134,7 @@ export const AboutPage: GlobalConfig = withPublishableGlobal({
       name: 'story',
       type: 'group',
       label: {
-        ar: 'قسم قصتنا وتاريخ الشركة (Our Story)',
+        ar: 'قسم قصتنا وتاريخ الشركة',
         en: 'Our Story Section',
       },
       fields: [
@@ -153,7 +153,7 @@ export const AboutPage: GlobalConfig = withPublishableGlobal({
           relationTo: 'stats',
           required: false,
           label: {
-            ar: 'الرقم البارز على الصورة (Badge Stat — من مجموعة الأرقام)',
+            ar: 'الرقم البارز على الصورة (من مجموعة الأرقام)',
             en: 'Badge Stat (Relationship to Stats)',
           },
         },
@@ -164,7 +164,7 @@ export const AboutPage: GlobalConfig = withPublishableGlobal({
           required: false,
           maxLength: 120,
           label: {
-            ar: 'الوسم العلوي الصغير (Eyebrow — قصتنا)',
+            ar: 'الوسم العلوي الصغير (قصتنا)',
             en: 'Eyebrow Label (Our Story)',
           },
         },
@@ -195,7 +195,7 @@ export const AboutPage: GlobalConfig = withPublishableGlobal({
           required: false,
           maxLength: 500,
           label: {
-            ar: 'الاقتباس البارز (Quote)',
+            ar: 'الاقتباس البارز',
             en: 'Founder Quote',
           },
         },
@@ -206,7 +206,7 @@ export const AboutPage: GlobalConfig = withPublishableGlobal({
           required: false,
           maxLength: 200,
           label: {
-            ar: 'قائل الاقتباس وصفته (Quote Author)',
+            ar: 'قائل الاقتباس وصفته',
             en: 'Quote Author',
           },
         },
@@ -229,7 +229,7 @@ export const AboutPage: GlobalConfig = withPublishableGlobal({
       sectionIntroGroup({
         name: 'strengths',
         label: {
-          ar: 'قسم نقاط القوة والمزايا التنافسية (Core Strengths)',
+          ar: 'قسم نقاط القوة والمزايا التنافسية',
           en: 'Core Strengths Section',
         },
         extraFields: [
@@ -269,7 +269,7 @@ export const AboutPage: GlobalConfig = withPublishableGlobal({
       sectionIntroGroup({
         name: 'missionVision',
         label: {
-          ar: 'قسم الرسالة والرؤية (Mission & Vision)',
+          ar: 'قسم الرسالة والرؤية',
           en: 'Mission & Vision Section',
         },
         extraFields: [
@@ -277,7 +277,7 @@ export const AboutPage: GlobalConfig = withPublishableGlobal({
             name: 'mission',
             pillarsDbName: 'ap_miss_pil',
             label: {
-              ar: 'أولاً: رسالتنا (Our Mission)',
+              ar: 'أولاً: رسالتنا',
               en: 'Our Mission',
             },
           }),
@@ -285,7 +285,7 @@ export const AboutPage: GlobalConfig = withPublishableGlobal({
             name: 'vision',
             pillarsDbName: 'ap_vis_pil',
             label: {
-              ar: 'ثانياً: رؤيتنا (Our Vision)',
+              ar: 'ثانياً: رؤيتنا',
               en: 'Our Vision',
             },
           }),
@@ -309,7 +309,7 @@ export const AboutPage: GlobalConfig = withPublishableGlobal({
       sectionIntroGroup({
         name: 'team',
         label: {
-          ar: 'قسم فريق القيادة والكفاءات الهندسية (Meet Our Team)',
+          ar: 'قسم فريق القيادة والكفاءات الهندسية',
           en: 'Meet Our Team Section',
         },
         extraFields: [
@@ -320,7 +320,7 @@ export const AboutPage: GlobalConfig = withPublishableGlobal({
             required: false,
             maxLength: 200,
             label: {
-              ar: 'عنوان شريط فريق المهندسين والمختصين (Staff Marquee Title)',
+              ar: 'عنوان شريط فريق المهندسين والمختصين',
               en: 'In-House Staff Section Title',
             },
           },
@@ -331,7 +331,7 @@ export const AboutPage: GlobalConfig = withPublishableGlobal({
             required: false,
             maxLength: 500,
             label: {
-              ar: 'وصف شريط فريق المهندسين والمختصين (Staff Marquee Text)',
+              ar: 'وصف شريط فريق المهندسين والمختصين',
               en: 'In-House Staff Section Description',
             },
           },

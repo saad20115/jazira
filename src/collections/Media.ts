@@ -672,7 +672,7 @@ export const Media: CollectionConfig = withImmutableCreatedAt({
       en: 'Media',
     },
     description: {
-      ar: 'مكتبة الصور المرفوعة للموقع (JPEG، PNG، WebP، AVIF بحد أقصى 10 ميجابايت). يتم توليد المقاسات المحسّنة بصيغة WebP تلقائياً.',
+      ar: 'مكتبة الصور المرفوعة للموقع (بحجم أقصى 10 ميجابايت للصورة). تُولَّد نسخ مصغّرة وخفيفة من كل صورة تلقائياً.',
       en: 'Uploaded image library (JPEG, PNG, WebP, AVIF up to 10 MB). Automatically generates optimized WebP responsive sizes.',
     },
   },
@@ -773,7 +773,7 @@ export const Media: CollectionConfig = withImmutableCreatedAt({
       defaultValue: false,
       index: true,
       label: {
-        ar: 'وسائط مؤقتة (Placeholder)',
+        ar: 'وسائط مؤقتة',
         en: 'Placeholder Media',
       },
       admin: {

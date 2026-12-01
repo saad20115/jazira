@@ -101,12 +101,12 @@ const siteSettingsFields: Field[] = [
     required: false,
     maxLength: 280,
     label: {
-      ar: 'الشعار اللفظي (Tagline — شاشة الترحيب والفوتر)',
+      ar: 'الشعار اللفظي (شاشة الترحيب والفوتر)',
       en: 'Company Tagline (Intro Splash & Footer)',
     },
     admin: {
       description: {
-        ar: 'العبارة التعريفية المختصرة التي تظهر في شاشة الترحيب الافتتاحية (Intro) والفوتر (مثال: MEP CONTRACTING · FIREFIGHTING · SMART SYSTEMS).',
+        ar: 'العبارة التعريفية المختصرة التي تظهر في شاشة الترحيب الافتتاحية وفي أسفل الموقع.',
         en: 'Short tagline displayed on the intro splash screen and footer.',
       },
     },
@@ -155,7 +155,7 @@ const siteSettingsFields: Field[] = [
     },
     admin: {
       description: {
-        ar: 'النص الظاهر بجانب أيقونة واتساب (مثال: تحدث مع مهندس مختص / Chat with an engineer).',
+        ar: 'النص الظاهر بجانب أيقونة واتساب (مثال: تحدث مع مهندس مختص).',
         en: 'Label displayed on the WhatsApp contact card and floating action button.',
       },
     },
@@ -177,7 +177,7 @@ const siteSettingsFields: Field[] = [
     required: false,
     maxLength: 2048,
     label: {
-      ar: 'رابط الموقع على خرائط Google (Map URL)',
+      ar: 'رابط الموقع على خرائط جوجل',
       en: 'Google Maps URL',
     },
     validate: (val: unknown) =>
@@ -207,7 +207,7 @@ const siteSettingsFields: Field[] = [
     name: 'office',
     type: 'group',
     label: {
-      ar: 'بيانات المقر الرئيسي والخريطة (Head Office)',
+      ar: 'بيانات المقر الرئيسي والخريطة',
       en: 'Head Office & Map Details',
     },
     fields: [
@@ -240,7 +240,7 @@ const siteSettingsFields: Field[] = [
         required: false,
         filterOptions: () => true,
         label: {
-          ar: 'صورة الخريطة (Map Image)',
+          ar: 'صورة الخريطة',
           en: 'Office Map Image',
         },
       },
@@ -250,7 +250,7 @@ const siteSettingsFields: Field[] = [
         required: false,
         maxLength: 2048,
         label: {
-          ar: 'رابط الاتجاهات على الخريطة (Get Directions URL)',
+          ar: 'رابط الاتجاهات على الخريطة',
           en: 'Map Directions URL',
         },
         validate: (val: unknown) =>
@@ -297,14 +297,14 @@ const siteSettingsFields: Field[] = [
           en: 'Platform',
         },
         options: [
-          { label: { ar: 'لينكدإن (LinkedIn)', en: 'LinkedIn' }, value: 'linkedin' },
-          { label: { ar: 'إكس (X / Twitter)', en: 'X (Twitter)' }, value: 'x' },
-          { label: { ar: 'إنستغرام (Instagram)', en: 'Instagram' }, value: 'instagram' },
-          { label: { ar: 'فيسبوك (Facebook)', en: 'Facebook' }, value: 'facebook' },
-          { label: { ar: 'يوتيوب (YouTube)', en: 'YouTube' }, value: 'youtube' },
-          { label: { ar: 'تيك توك (TikTok)', en: 'TikTok' }, value: 'tiktok' },
-          { label: { ar: 'سناب شات (Snapchat)', en: 'Snapchat' }, value: 'snapchat' },
-          { label: { ar: 'واتساب (WhatsApp)', en: 'WhatsApp' }, value: 'whatsapp' },
+          { label: { ar: 'لينكدإن', en: 'LinkedIn' }, value: 'linkedin' },
+          { label: { ar: 'إكس', en: 'X (Twitter)' }, value: 'x' },
+          { label: { ar: 'إنستغرام', en: 'Instagram' }, value: 'instagram' },
+          { label: { ar: 'فيسبوك', en: 'Facebook' }, value: 'facebook' },
+          { label: { ar: 'يوتيوب', en: 'YouTube' }, value: 'youtube' },
+          { label: { ar: 'تيك توك', en: 'TikTok' }, value: 'tiktok' },
+          { label: { ar: 'سناب شات', en: 'Snapchat' }, value: 'snapchat' },
+          { label: { ar: 'واتساب', en: 'WhatsApp' }, value: 'whatsapp' },
         ],
       },
       {
@@ -331,7 +331,7 @@ const siteSettingsFields: Field[] = [
     required: false,
     maxLength: 600,
     label: {
-      ar: 'النص التعريفي في أسفل الموقع (Footer Text)',
+      ar: 'النص التعريفي في أسفل الموقع',
       en: 'Footer Description Text',
     },
   },
@@ -342,7 +342,7 @@ const siteSettingsFields: Field[] = [
     required: false,
     maxLength: 280,
     label: {
-      ar: 'نص حقوق النشر (Copyright)',
+      ar: 'نص حقوق النشر',
       en: 'Copyright Notice',
     },
   },
@@ -350,7 +350,7 @@ const siteSettingsFields: Field[] = [
     name: 'defaultSeo',
     type: 'group',
     label: {
-      ar: 'الإعدادات الافتراضية لمحركات البحث (Default SEO)',
+      ar: 'الإعدادات الافتراضية لمحركات البحث',
       en: 'Default SEO Settings',
     },
     fields: [
@@ -361,7 +361,7 @@ const siteSettingsFields: Field[] = [
         required: false,
         maxLength: 160,
         label: {
-          ar: 'عنوان الميتا الافتراضي (Default Meta Title)',
+          ar: 'عنوان الميتا الافتراضي',
           en: 'Default Meta Title',
         },
       },
@@ -372,7 +372,7 @@ const siteSettingsFields: Field[] = [
         required: false,
         maxLength: 320,
         label: {
-          ar: 'وصف الميتا الافتراضي (Default Meta Description)',
+          ar: 'وصف الميتا الافتراضي',
           en: 'Default Meta Description',
         },
       },
@@ -383,7 +383,7 @@ const siteSettingsFields: Field[] = [
         required: false,
         filterOptions: () => true,
         label: {
-          ar: 'صورة المشاركة الافتراضية (Default OG Image)',
+          ar: 'صورة المشاركة الافتراضية',
           en: 'Default OpenGraph Image',
         },
       },
@@ -402,7 +402,7 @@ export const SiteSettings: GlobalConfig = {
     hidden: ({ user }) => (user as { role?: string } | null)?.role !== 'admin',
     group: SETTINGS_ADMIN_GROUP,
     description: {
-      ar: 'البيانات الرسمية للشركة ومعلومات التواصل وساعات العمل وروابط الشبكات الاجتماعية وإعدادات SEO الافتراضية (تعديلها متاح لمدير النظام فقط).',
+      ar: 'البيانات الرسمية للشركة ومعلومات التواصل وساعات العمل وروابط الشبكات الاجتماعية وإعدادات الظهور الافتراضية في محركات البحث (تعديلها متاح لمدير النظام فقط).',
       en: 'Official company identity, contact details, office location, working hours, social links, and default SEO (editable by Admins only).',
     },
   },

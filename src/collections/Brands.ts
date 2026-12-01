@@ -154,7 +154,7 @@ export const Brands: CollectionConfig = withImmutableCreatedAt({
       },
       admin: {
         description: {
-          ar: 'رابط الموقع الرسمي للعلامة التجارية (يجب أن يبدأ بـ https:// أو http://).',
+          ar: 'رابط الموقع الرسمي للعلامة التجارية (رابط كامل لموقع العلامة).',
           en: 'Official website URL (must start with https:// or http://).',
         },
       },

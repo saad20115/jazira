@@ -115,8 +115,25 @@ type QuoteOptionDictionaryKey =
   'projectTypes' | 'projectStages' | 'services' | 'locations' | 'preferredChannels'
 
 /**
+ * P2-T10 §15 — the dashboard's Arabic wording for the few form answers whose public wording
+ * carries an English abbreviation. Same meaning; the public form's text is not changed here.
+ */
+const ADMIN_ARABIC_OPTION_WORDING: Partial<
+  Record<QuoteOptionDictionaryKey, Record<string, string>>
+> = {
+  services: {
+    hvac: 'التكييف والتهوية',
+    'smart-systems': 'الأنظمة الذكية وإدارة المباني',
+  },
+  projectStages: {
+    maintenance: 'التشغيل والصيانة',
+  },
+}
+
+/**
  * A read-only select for one of the quote form's choice questions. Option labels come from the
- * same i18n dictionaries the public form uses, so the admin shows what the visitor saw.
+ * same i18n dictionaries the public form uses, so the admin shows what the visitor saw (in Arabic
+ * without English abbreviations, see `ADMIN_ARABIC_OPTION_WORDING`).
  */
 function quoteSelectField(
   name: string,
@@ -125,7 +142,10 @@ function quoteSelectField(
   values: readonly string[],
   hasMany = false,
 ): SelectField {
-  const arLabels = arDictionary.quoteForm[dictionaryKey] as Record<string, string>
+  const arLabels = {
+    ...(arDictionary.quoteForm[dictionaryKey] as Record<string, string>),
+    ...ADMIN_ARABIC_OPTION_WORDING[dictionaryKey],
+  }
   const enLabels = enDictionary.quoteForm[dictionaryKey] as Record<string, string>
   const field = {
     name,

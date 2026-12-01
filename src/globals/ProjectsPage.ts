@@ -12,13 +12,13 @@ export const ProjectsPage: GlobalConfig = withPublishableGlobal({
   slug: 'projects-page',
   dbName: 'projects_page',
   label: {
-    ar: 'صفحة المشاريع (Projects Page)',
+    ar: 'صفحة المشاريع',
     en: 'Projects Page',
   },
   admin: {
     group: PAGES_ADMIN_GROUP,
     description: {
-      ar: 'محتوى وأقسام صفحة المشاريع مرتبة حسب تصميم Figma (ترويسة الصفحة، أثرنا بالأرقام، سجل الإنجازات، والدعوة للتواصل المشتركة مع صفحات تفاصيل المشاريع).',
+      ar: 'محتوى وأقسام صفحة المشاريع مرتبة حسب التصميم المعتمد (ترويسة الصفحة، أثرنا بالأرقام، سجل الإنجازات، والدعوة للتواصل المشتركة مع صفحات تفاصيل المشاريع).',
       en: 'Projects page sections in Figma order (Page Header, Impact in Numbers, Portfolio, CTA shared with project detail pages, and SEO).',
     },
   },
@@ -38,7 +38,7 @@ export const ProjectsPage: GlobalConfig = withPublishableGlobal({
       pageHeaderGroup({
         name: 'pageHeader',
         label: {
-          ar: 'ترويسة صفحة المشاريع (Page Header)',
+          ar: 'ترويسة صفحة المشاريع',
           en: 'Page Header Section',
         },
       }),
@@ -49,7 +49,7 @@ export const ProjectsPage: GlobalConfig = withPublishableGlobal({
       name: 'impact',
       type: 'group',
       label: {
-        ar: 'قسم أثرنا بالأرقام (Impact in Numbers)',
+        ar: 'قسم أثرنا بالأرقام',
         en: 'Impact in Numbers Section',
       },
       fields: [
@@ -110,7 +110,7 @@ export const ProjectsPage: GlobalConfig = withPublishableGlobal({
       name: 'portfolio',
       type: 'group',
       label: {
-        ar: 'قسم سجل الإنجازات والمحفظة الهندسية (Portfolio)',
+        ar: 'قسم سجل الإنجازات والمحفظة الهندسية',
         en: 'Portfolio Overview Section',
       },
       fields: [
@@ -130,7 +130,7 @@ export const ProjectsPage: GlobalConfig = withPublishableGlobal({
           required: false,
           maxLength: 120,
           label: {
-            ar: 'الوسم العلوي الصغير (Eyebrow)',
+            ar: 'الوسم العلوي الصغير',
             en: 'Eyebrow Label',
           },
         },
@@ -161,7 +161,7 @@ export const ProjectsPage: GlobalConfig = withPublishableGlobal({
           required: false,
           maxLength: 500,
           label: {
-            ar: 'الاقتباس البارز (Quote)',
+            ar: 'الاقتباس البارز',
             en: 'Portfolio Quote',
           },
         },
@@ -172,7 +172,7 @@ export const ProjectsPage: GlobalConfig = withPublishableGlobal({
           required: false,
           maxLength: 200,
           label: {
-            ar: 'جهة أو قائل الاقتباس (Quote Author)',
+            ar: 'جهة أو قائل الاقتباس',
             en: 'Quote Attribution',
           },
         },
@@ -182,7 +182,7 @@ export const ProjectsPage: GlobalConfig = withPublishableGlobal({
           relationTo: 'stats',
           required: false,
           label: {
-            ar: 'الرقم البارز على الصورة (Badge Stat — من مجموعة الأرقام)',
+            ar: 'الرقم البارز على الصورة (من مجموعة الأرقام)',
             en: 'Badge Stat (Relationship to Stats)',
           },
         },
@@ -205,7 +205,7 @@ export const ProjectsPage: GlobalConfig = withPublishableGlobal({
       ctaGroup({
         name: 'cta',
         label: {
-          ar: 'قسم الدعوة للتواصل وطلب عرض سعر (CTA — صفحة المشاريع وتفاصيل المشروع)',
+          ar: 'قسم الدعوة للتواصل وطلب عرض سعر (صفحة المشاريع وتفاصيل المشروع)',
           en: 'Call to Action Section (CTA — Projects & Project Detail)',
         },
       }),

@@ -210,14 +210,14 @@ export const Services: CollectionConfig = withImmutableCreatedAt({
         {
           value: 'main',
           label: {
-            ar: 'خدمة رئيسية (Main)',
+            ar: 'خدمة رئيسية',
             en: 'Main Service',
           },
         },
         {
           value: 'additional',
           label: {
-            ar: 'خدمة تخصصية إضافية (Additional / Specialist)',
+            ar: 'خدمة تخصصية إضافية',
             en: 'Additional / Specialist Service',
           },
         },
@@ -233,14 +233,14 @@ export const Services: CollectionConfig = withImmutableCreatedAt({
       name: 'featured',
       type: 'checkbox',
       label: {
-        ar: 'خدمة مميزة (Featured)',
+        ar: 'خدمة مميزة',
         en: 'Featured',
       },
       defaultValue: false,
       admin: {
         position: 'sidebar',
         description: {
-          ar: 'تمييز بطاقة الخدمة في شبكة الخدمات التخصصية (حالة Featured).',
+          ar: 'تمييز بطاقة الخدمة في شبكة الخدمات التخصصية.',
           en: 'Highlights this service tile in the Featured state.',
         },
       },
@@ -287,7 +287,7 @@ export const Services: CollectionConfig = withImmutableCreatedAt({
       name: 'highlights',
       type: 'array',
       label: {
-        ar: 'أبرز النقاط (Highlights)',
+        ar: 'أبرز النقاط',
         en: 'Highlights',
       },
       labels: {
@@ -331,7 +331,7 @@ export const Services: CollectionConfig = withImmutableCreatedAt({
       overrides: {
         admin: {
           description: {
-            ar: 'محتوى الخدمة التفصيلي (العناوين h2–h4، عريض، مائل، قوائم، اقتباس، روابط آمنة، وصور الوسائط فقط).',
+            ar: 'محتوى الخدمة التفصيلي (عناوين، عريض، مائل، قوائم، اقتباس، روابط آمنة، وصور من مكتبة الوسائط فقط).',
             en: 'Detailed service content (h2–h4, bold, italic, lists, blockquote, safe links, and media uploads only).',
           },
         },

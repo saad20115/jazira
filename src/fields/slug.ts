@@ -1011,7 +1011,7 @@ export function slugField(options: SlugFieldOptions = {}): SingleTextField {
     required: true,
     label: {
       en: 'Slug',
-      ar: 'المعرّف النصي (Slug)',
+      ar: 'المعرّف النصي',
     },
     validate: validateSlug,
     ...overrides,

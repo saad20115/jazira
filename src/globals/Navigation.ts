@@ -25,7 +25,7 @@ const navigationFields: Field[] = [
     dbName: 'nav_header',
     maxRows: 8,
     label: {
-      ar: 'روابط شريط التنقل العلوي (Header Links)',
+      ar: 'روابط شريط التنقل العلوي',
       en: 'Header Navigation Links',
     },
     labels: {
@@ -74,7 +74,7 @@ const navigationFields: Field[] = [
     name: 'headerCta',
     required: false,
     label: {
-      ar: 'زر طلب عرض السعر في شريط التنقل العلوي (Navbar CTA)',
+      ar: 'زر طلب عرض السعر في شريط التنقل العلوي',
       en: 'Navbar CTA Button (Get a Quote)',
     },
   }),
@@ -84,7 +84,7 @@ const navigationFields: Field[] = [
     dbName: 'nav_footer',
     maxRows: 4,
     label: {
-      ar: 'أعمدة روابط الفوتر (Footer Columns)',
+      ar: 'أعمدة روابط الفوتر',
       en: 'Footer Link Columns',
     },
     labels: {
@@ -172,7 +172,7 @@ const navigationFields: Field[] = [
     name: 'footerCta',
     type: 'group',
     label: {
-      ar: 'بطاقة طلب عرض السعر في الفوتر (Footer CTA Card)',
+      ar: 'بطاقة طلب عرض السعر في الفوتر',
       en: 'Footer CTA Card',
     },
     fields: [
@@ -230,7 +230,7 @@ export const Navigation: GlobalConfig = {
   admin: {
     group: SETTINGS_ADMIN_GROUP,
     description: {
-      ar: 'روابط شريط التنقل العلوي (Header) وأعمدة الروابط في الفوتر (Footer) مرتبة حسب ترتيبها في القائمة.',
+      ar: 'روابط شريط التنقل العلوي وأعمدة الروابط في الفوتر مرتبة حسب ترتيبها في القائمة.',
       en: 'Header navigation links and footer link columns ordered by array position.',
     },
   },

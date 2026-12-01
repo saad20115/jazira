@@ -11,7 +11,7 @@ export const PrivacyPage: GlobalConfig = withPublishableGlobal({
   slug: 'privacy-page',
   dbName: 'privacy_page',
   label: {
-    ar: 'صفحة سياسة الخصوصية (Privacy Page)',
+    ar: 'صفحة سياسة الخصوصية',
     en: 'Privacy Policy Page',
   },
   admin: {
@@ -35,7 +35,7 @@ export const PrivacyPage: GlobalConfig = withPublishableGlobal({
       pageHeaderGroup({
         name: 'pageHeader',
         label: {
-          ar: 'ترويسة صفحة سياسة الخصوصية (Page Header)',
+          ar: 'ترويسة صفحة سياسة الخصوصية',
           en: 'Page Header Section',
         },
       }),
@@ -45,7 +45,7 @@ export const PrivacyPage: GlobalConfig = withPublishableGlobal({
     {
       type: 'collapsible',
       label: {
-        ar: 'قسم نص سياسة الخصوصية (Privacy Policy Body)',
+        ar: 'قسم نص سياسة الخصوصية',
         en: 'Privacy Policy Body Section',
       },
       admin: {
