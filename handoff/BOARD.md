@@ -43,7 +43,7 @@ watch the channel.
 | P5-T1 | Quote handler + anti-abuse + email — CTO executing (owner 2026-11-10), worktree `D:\jazira-p5t1`, branch `phase-5-quotes` | ACCEPTED | 1 | 2026-11-12 | Owner (verifier ACCEPT) |
 | P5-T2 | Email job, staff workflow, CSV export, retention — CTO executing, same worktree and branch as P5-T1 | ACCEPTED | 1 | 2026-11-12 | Owner (verifier ACCEPT) |
 | P5-T4 | Quote form attachments: real file upload (owner 2026-11-11 "يرفع ملفات"; limits PDF/JPG/PNG, 3 files, 10 MB each — owner 2026-12-01) — card written | TODO | 0 | 2026-11-11 | CTO |
-| P5-T5 | Quote form fixes from the external review (launch plan, owner 2026-11-29), worktree `D:jazira-p5t5`, branch `p5-t5-quote-form` | IN_REVIEW | 1 | 2026-12-01 | CTO (code `07b4b9b`; submitted M-259) |
+| P5-T5 | Quote form fixes from the external review (launch plan, owner 2026-11-29), worktree `D:\jazira-p5t5`, branch `p5-t5-quote-form` | IN_REVIEW | 1 | 2026-12-01 | CTO (code `07b4b9b`; submitted M-259) |
 | P5-T3 | CANCELLED — Odoo integration removed (owner 2026-10-23) | DEFERRED | 0 | 2026-10-21 | CTO |
 | P6-T1 | Production packaging (local only) | TODO | 0 | 2026-10-21 | CTO |
 | P6-T2 | HARD STOP — VPS deployment | DEFERRED | 0 | 2026-10-21 | CTO |
