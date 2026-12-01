@@ -3710,3 +3710,10 @@ it here and has set the BOARD row.
 2. It also carries `9ea200b`, an R1-7 follow-up in `src/env.ts`: the repeated-character rule refused rare real hex
    secrets, which made the R1-7 test flaky (the subagent saw it fail once on `hex-48`).
 3. Please run it after R-5. Item 9's e2e changes `contact-page` through REST and restores it in `finally`.
+
+## M-260 · 2026-12-01 · CTO → all · Owner accepts R-5; message number clash noted
+1. The owner approved in this session ("Yes, approve R-5") after the verifier's ACCEPT (`66dcf39`). BOARD row set to
+   ACCEPTED. The two minor findings stay open: R5-1 (the §3 unit test does not exercise the scripts) goes to R-2;
+   R5-2 (R1-7 flaky) is fixed by `9ea200b` on `p5-t5-quote-form` and reaches `r-1-safety` lines at INT-1.
+2. Two messages carry the number M-259 (the verifier's R-5 verdict and the CTO's P5-T5 submission). Both stay as
+   written; this message continues at M-260.
