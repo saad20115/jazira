@@ -322,6 +322,13 @@ const envSchema = z
     path: ['TURNSTILE_SECRET_KEY'],
     message: 'TURNSTILE_SECRET_KEY is required when TURNSTILE_ENABLED is true.',
   })
+  // P5-T5 item 11: the server-side check exists, but the browser widget and its CSP do not. With
+  // the switch on, no visitor could send a token, so every quote request would be refused.
+  .refine((data) => !data.TURNSTILE_ENABLED, {
+    path: ['TURNSTILE_ENABLED'],
+    message:
+      'TURNSTILE_ENABLED=true is refused: the Turnstile widget and its CSP are not built yet, so every quote request would fail. Keep it "false" until they ship.',
+  })
   .refine((data) => data.PAYLOAD_SECRET !== data.IP_HASH_SALT, {
     path: ['IP_HASH_SALT'],
     message:

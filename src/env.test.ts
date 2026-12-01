@@ -414,11 +414,33 @@ describe('parseEnv (S1, S2)', () => {
     expect(() => parseEnv({ ...createValidRawEnv(), TURNSTILE_ENABLED: 'maybe' })).toThrow(
       /TURNSTILE_ENABLED/,
     )
-    const on = parseEnv({
+    // P5-T5 item 11 replaced the "switched on with its key parses" case: see the test below.
+    const offWithKey = parseEnv({
       ...createValidRawEnv(),
-      TURNSTILE_ENABLED: 'true',
+      TURNSTILE_ENABLED: 'false',
       TURNSTILE_SECRET_KEY: '0x4AAAAAAAtestSecretKeyValue',
     })
-    expect(on.TURNSTILE_ENABLED).toBe(true)
+    expect(offWithKey.TURNSTILE_ENABLED).toBe(false)
+  })
+
+  it('P5-T5 item 11: TURNSTILE_ENABLED=true is refused at startup until the widget and its CSP exist', () => {
+    for (const on of ['true', 'TRUE', '1', ' true ']) {
+      expect(() =>
+        parseEnv({
+          ...createValidRawEnv(),
+          TURNSTILE_ENABLED: on,
+          TURNSTILE_SECRET_KEY: '0x4AAAAAAAtestSecretKeyValue',
+        }),
+      ).toThrow(/TURNSTILE_ENABLED=true is refused: the Turnstile widget and its CSP/)
+    }
+    for (const off of ['false', '0', '', undefined]) {
+      expect(
+        parseEnv({
+          ...createValidRawEnv(),
+          TURNSTILE_ENABLED: off,
+          TURNSTILE_SECRET_KEY: '0x4AAAAAAAtestSecretKeyValue',
+        }).TURNSTILE_ENABLED,
+      ).toBe(false)
+    }
   })
 })
