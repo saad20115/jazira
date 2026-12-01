@@ -58,6 +58,22 @@
   color: var(--body);
 }
 
+/* P5-T5 item 4: the heading takes focus from script only; a mouse user sees no ring on it. */
+.stepTitle:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* P5-T5 item 7: the visible required marker and the note that explains it. */
+.requiredNote {
+  margin: 0;
+  color: var(--muted);
+}
+
+.requiredMark {
+  margin-inline-start: var(--space-4);
+  color: var(--danger);
+}
+
 /* ==========================================================================
    Form Layout & Controls
    ========================================================================== */

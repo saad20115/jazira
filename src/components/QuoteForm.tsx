@@ -4,7 +4,9 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactElement,
   type SyntheticEvent,
+  useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react'
@@ -14,11 +16,14 @@ import { CmsLink } from '@/components/CmsLink'
 import { formatStepCounter, getDictionary, type SupportedLocale } from '@/i18n'
 import {
   formatPhoneForDisplay,
+  QUOTE_FIELD_MAX_LENGTH,
+  QUOTE_MIN_FILL_TIME_MS,
   QUOTE_PREFERRED_CONTACT_VALUES,
   QUOTE_PROJECT_LOCATION_VALUES,
   QUOTE_PROJECT_STAGE_VALUES,
   QUOTE_PROJECT_TYPE_VALUES,
   QUOTE_SERVICE_NEEDED_VALUES,
+  QUOTE_START_TOKEN_MAX_AGE_MS,
   type QuoteFieldErrorKey,
   type QuotePreferredContact,
   type QuoteProjectLocation,
@@ -29,6 +34,7 @@ import {
   quoteStep1Schema,
   quoteStep2Schema,
   quoteStep3Schema,
+  toAsciiDigits,
 } from '@/lib/quote/schema'
 
 import styles from './QuoteForm.module.css'
@@ -55,13 +61,73 @@ export interface QuoteFormProps {
   sourcePage?: string
   initialStep?: 1 | 2 | 3
   initialSuccessOpen?: boolean
+  /**
+   * P5-T5 item 8: answers filled in from the page URL (`?service=`). Nothing else is pre-selected
+   * (item 5). The same answers come back when the form resets after a successful send.
+   */
+  initialAnswers?: QuoteFormInitialAnswers
   onSubmitAction?: (payload: QuoteSubmissionPayload) => Promise<QuoteFormSubmitResult>
-  /** P5-T1: fetches the server-signed "form opened at" token once, when the form mounts. */
+  /** P5-T1: fetches the server-signed "form opened at" token when the form mounts. */
   onStartAction?: () => Promise<string>
 }
 
+export interface QuoteFormInitialAnswers {
+  projectType?: QuoteProjectType
+  projectStage?: QuoteProjectStage
+  servicesNeeded?: readonly QuoteServiceNeeded[]
+  projectLocation?: QuoteProjectLocation
+}
+
+/** The order in which invalid controls are looked at; the first one gets focus. */
+const FIELD_FOCUS_ORDER: readonly QuoteFieldErrorKey[] = [
+  'projectType',
+  'projectStage',
+  'servicesNeeded',
+  'projectLocation',
+  'name',
+  'company',
+  'phone',
+  'email',
+  'preferredContact',
+  'message',
+  'consent',
+]
+
+/**
+ * P5-T5 item 3. A start token this close to its server-side max age is replaced before the form
+ * sends, so a tab left open for a day does not get "Please check the form".
+ */
+const START_TOKEN_REFRESH_MARGIN_MS = 5 * 60 * 1000
+/** Added to the minimum fill time when the form waits out a token it has just fetched. */
+const START_TOKEN_SETTLE_MS = 250
+
+interface StartTokenState {
+  token: string
+  receivedAtMs: number
+  /** True when fetched again after the first fetch failed or the token went stale. */
+  refreshed: boolean
+}
+
+type FocusTarget = 'heading' | QuoteFieldErrorKey
+
+function stepOfField(key: QuoteFieldErrorKey): 1 | 2 | 3 {
+  if (STEP_1_FIELD_KEYS.has(key)) return 1
+  if (STEP_2_FIELD_KEYS.has(key)) return 2
+  return 3
+}
+
+function firstInvalidField(
+  errors: Partial<Record<QuoteFieldErrorKey, string>>,
+): QuoteFieldErrorKey | null {
+  return FIELD_FOCUS_ORDER.find((key) => Boolean(errors[key])) ?? null
+}
+
+function isQuoteFieldErrorKey(value: unknown): value is QuoteFieldErrorKey {
+  return typeof value === 'string' && (FIELD_FOCUS_ORDER as readonly string[]).includes(value)
+}
+
 export function resolvePhoneCandidate(rawPhone: string): string {
-  const trimmed = rawPhone.trim()
+  const trimmed = toAsciiDigits(rawPhone).trim()
   if (!trimmed) return ''
   if (
     trimmed.startsWith('+') ||
@@ -165,14 +231,105 @@ function SuccessCheckEmblemSvg(): ReactElement {
  * - Step progress bar (`1..3`), Back/Next controls, localized error messages (`aria-describedby`)
  * - Keyboard focus automatically moves to the first invalid field on validation error
  * - Consent checkbox linking to `/[locale]/privacy` (`D4`)
- * - Visually hidden honeypot (`tabIndex={-1}`, `autoComplete="off"`) and `startedAtMs` timestamp (`I6`)
+ * - Visually hidden honeypot with a neutral name that autofill and password managers skip
+ *   (`tabIndex={-1}`, `autoComplete="off"`, `data-1p-ignore` etc., P5-T5 item 10) and the
+ *   `startedAtMs` timestamp (`I6`)
  * - Accessible focus-trapped "Message Sent" modal (`role="dialog"`, `aria-modal="true"`, `Escape` closes)
  */
+function isStartTokenUsable(current: StartTokenState | null, nowMs: number): boolean {
+  if (!current) return false
+  const ageMs = nowMs - current.receivedAtMs
+  return ageMs >= 0 && ageMs < QUOTE_START_TOKEN_MAX_AGE_MS - START_TOKEN_REFRESH_MARGIN_MS
+}
+
+interface QuoteStartTokenControls {
+  /** Fetches a token in the background when the first fetch failed or the token went stale. */
+  refreshIfNeeded: () => void
+  /**
+   * P5-T5 item 3: the token to send. A missing or stale token is fetched again first. A token
+   * fetched again is held until the server's minimum fill time has passed since it was issued,
+   * so the server never refuses it as too fast. Null when no token can be fetched.
+   */
+  ensure: () => Promise<string | null>
+  /**
+   * Drops the token and fetches a new one, as when the form opens (after a successful send).
+   * Returns the new "opened at" time for the form's `startedAtMs`.
+   */
+  restart: () => number
+}
+
+/** P5-T1: the server-signed "form opened at" token, fetched when the form mounts. */
+function useQuoteStartToken(onStartAction?: () => Promise<string>): QuoteStartTokenControls {
+  const tokenRef = useRef<StartTokenState | null>(null)
+  const requestRef = useRef<Promise<boolean> | null>(null)
+
+  const request = useCallback(
+    (refreshed: boolean): Promise<boolean> => {
+      if (!onStartAction) return Promise.resolve(false)
+      if (requestRef.current) return requestRef.current
+      const pending = onStartAction()
+        .then((token) => {
+          if (!token) return false
+          tokenRef.current = { token, receivedAtMs: Date.now(), refreshed }
+          return true
+        })
+        .catch(() => false)
+        .finally(() => {
+          requestRef.current = null
+        })
+      requestRef.current = pending
+      return pending
+    },
+    [onStartAction],
+  )
+
+  useEffect(() => {
+    void request(false)
+  }, [request])
+
+  const refreshIfNeeded = useCallback((): void => {
+    if (onStartAction && !isStartTokenUsable(tokenRef.current, Date.now())) {
+      tokenRef.current = null
+      void request(true)
+    }
+  }, [onStartAction, request])
+
+  const ensure = useCallback(async (): Promise<string | null> => {
+    if (!onStartAction) return ''
+    if (!isStartTokenUsable(tokenRef.current, Date.now())) {
+      tokenRef.current = null
+      const fetched = await request(true)
+      if (!fetched) return null
+    }
+    const current = tokenRef.current
+    if (!current) return null
+    if (current.refreshed) {
+      const waitMs =
+        QUOTE_MIN_FILL_TIME_MS + START_TOKEN_SETTLE_MS - (Date.now() - current.receivedAtMs)
+      if (waitMs > 0) {
+        await new Promise<void>((resolve) => {
+          setTimeout(resolve, waitMs)
+        })
+      }
+    }
+    return current.token
+  }, [onStartAction, request])
+
+  const restart = useCallback((): number => {
+    tokenRef.current = null
+    void request(false)
+    return Date.now()
+  }, [request])
+
+  return useMemo(() => ({ refreshIfNeeded, ensure, restart }), [refreshIfNeeded, ensure, restart])
+}
+
 export function QuoteForm({
   locale,
   sourcePage,
   initialStep = 1,
   initialSuccessOpen = false,
+  initialAnswers,
   onSubmitAction,
   onStartAction,
 }: QuoteFormProps): ReactElement {
@@ -180,13 +337,19 @@ export function QuoteForm({
   const resolvedSourcePage = sourcePage ?? `/${locale}/contact`
 
   const [step, setStep] = useState<1 | 2 | 3>(initialStep)
-  const [projectType, setProjectType] = useState<QuoteProjectType>('hotel-tower')
-  const [projectStage, setProjectStage] = useState<QuoteProjectStage>('design')
-  const [servicesNeeded, setServicesNeeded] = useState<QuoteServiceNeeded[]>([
-    'hvac',
-    'fire-fighting',
+  // P5-T5 item 5: nothing is pre-selected unless the page URL asked for it (item 8).
+  const [projectType, setProjectType] = useState<QuoteProjectType | ''>(
+    initialAnswers?.projectType ?? '',
+  )
+  const [projectStage, setProjectStage] = useState<QuoteProjectStage | ''>(
+    initialAnswers?.projectStage ?? '',
+  )
+  const [servicesNeeded, setServicesNeeded] = useState<QuoteServiceNeeded[]>(() => [
+    ...(initialAnswers?.servicesNeeded ?? []),
   ])
-  const [projectLocation, setProjectLocation] = useState<QuoteProjectLocation>('makkah')
+  const [projectLocation, setProjectLocation] = useState<QuoteProjectLocation | ''>(
+    initialAnswers?.projectLocation ?? '',
+  )
   const [attachmentFileName, setAttachmentFileName] = useState<string>('')
 
   const [name, setName] = useState<string>('')
@@ -198,30 +361,23 @@ export function QuoteForm({
   const [message, setMessage] = useState<string>('')
   const [consent, setConsent] = useState<boolean>(false)
   const [honeypot, setHoneypot] = useState<string>('')
-  const [startedAtMs] = useState<number>(() => Date.now())
-  const [startToken, setStartToken] = useState<string>('')
+  const [startedAtMs, setStartedAtMs] = useState<number>(() => Date.now())
 
   const [errors, setErrors] = useState<Partial<Record<QuoteFieldErrorKey, string>>>({})
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false)
   const [isSuccessOpen, setIsSuccessOpen] = useState<boolean>(initialSuccessOpen)
   const [formError, setFormError] = useState<QuoteFormErrorCode | null>(null)
+  const [focusRequest, setFocusRequest] = useState<{ target: FocusTarget; seq: number } | null>(
+    null,
+  )
 
-  useEffect(() => {
-    if (!onStartAction) return
-    let cancelled = false
-    onStartAction()
-      .then((token) => {
-        if (!cancelled) setStartToken(token)
-      })
-      .catch(() => {
-        // No token means the server answers "check the form"; the visitor can retry.
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [onStartAction])
+  // P5-T1 / P5-T5 item 3: the signed start token.
+  const startToken = useQuoteStartToken(onStartAction)
+  // P5-T5 item 2: a second press while a send is in flight does nothing.
+  const submitInFlightRef = useRef<boolean>(false)
 
-  // Refs for moving focus to the first invalid control (`P3-T9` acceptance criterion #4)
+  // Refs for moving focus (`P3-T9` acceptance criterion #4, P5-T5 items 4 and 5)
+  const stepHeadingRef = useRef<HTMLHeadingElement | null>(null)
   const firstServiceChipRef = useRef<HTMLButtonElement | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const nameInputRef = useRef<HTMLInputElement | null>(null)
@@ -233,7 +389,91 @@ export function QuoteForm({
   const formContainerRef = useRef<HTMLDivElement | null>(null)
   const modalCloseBtnRef = useRef<HTMLButtonElement | null>(null)
 
+  const requestFocus = (target: FocusTarget): void => {
+    setFocusRequest((prev) => ({ target, seq: (prev?.seq ?? 0) + 1 }))
+  }
+
+  // P5-T5 items 4 and 5: focus moves once the new step has rendered.
+  useEffect(() => {
+    if (!focusRequest) return
+    const { target } = focusRequest
+    if (target === 'heading') {
+      stepHeadingRef.current?.focus()
+      return
+    }
+    if (target === 'servicesNeeded') {
+      firstServiceChipRef.current?.focus()
+      return
+    }
+    if (target === 'preferredContact') {
+      formContainerRef.current?.querySelector<HTMLElement>('[data-preferred-chip]')?.focus()
+      return
+    }
+    formContainerRef.current?.querySelector<HTMLElement>(`[data-field="${target}"]`)?.focus()
+  }, [focusRequest])
+
+  const goToStep = (next: 1 | 2 | 3): void => {
+    setErrors({})
+    setStep(next)
+    requestFocus('heading')
+  }
+
+  const collectFieldErrors = (
+    issues: ReadonlyArray<{ path: ReadonlyArray<PropertyKey> }>,
+  ): Partial<Record<QuoteFieldErrorKey, string>> => {
+    const nextErrors: Partial<Record<QuoteFieldErrorKey, string>> = {}
+    for (const issue of issues) {
+      const key = issue.path[0]
+      if (isQuoteFieldErrorKey(key) && !nextErrors[key]) {
+        nextErrors[key] = dict.quoteForm.errors[key]
+      }
+    }
+    return nextErrors
+  }
+
+  /** Shows the errors on the step of the first invalid control and focuses that control. */
+  const showFieldErrors = (nextErrors: Partial<Record<QuoteFieldErrorKey, string>>): void => {
+    setErrors(nextErrors)
+    const first = firstInvalidField(nextErrors)
+    if (!first) return
+    setStep(stepOfField(first))
+    requestFocus(first)
+  }
+
+  const resetForm = (): void => {
+    setStep(1)
+    setProjectType(initialAnswers?.projectType ?? '')
+    setProjectStage(initialAnswers?.projectStage ?? '')
+    setServicesNeeded([...(initialAnswers?.servicesNeeded ?? [])])
+    setProjectLocation(initialAnswers?.projectLocation ?? '')
+    setAttachmentFileName('')
+    setName('')
+    setCompany('')
+    setPhone('')
+    setEmail('')
+    setPreferredContact('whatsapp')
+    setMessage('')
+    setConsent(false)
+    setHoneypot('')
+    setErrors({})
+    // A new request is a newly opened form, so it gets its own start token.
+    setStartedAtMs(startToken.restart())
+  }
+
   const isDialogOpen = isSuccessOpen || formError !== null
+
+  /** After a dialog closes: the send button when it is on screen, otherwise the step heading. */
+  const focusAfterDialog = (): void => {
+    requestAnimationFrame(() => {
+      const submit =
+        formContainerRef.current?.querySelector<HTMLButtonElement>('[data-quote-submit]')
+      if (submit) {
+        submit.focus()
+      } else {
+        stepHeadingRef.current?.focus()
+      }
+    })
+  }
 
   useEffect(() => {
     if (!isDialogOpen) return
@@ -244,9 +484,7 @@ export function QuoteForm({
         event.preventDefault()
         setIsSuccessOpen(false)
         setFormError(null)
-        requestAnimationFrame(() => {
-          formContainerRef.current?.querySelector<HTMLButtonElement>('[data-quote-submit]')?.focus()
-        })
+        focusAfterDialog()
       }
     }
 
@@ -278,22 +516,12 @@ export function QuoteForm({
     })
 
     if (!parsed.success) {
-      const nextErrors: Partial<Record<QuoteFieldErrorKey, string>> = {}
-      for (const issue of parsed.error.issues) {
-        const key = issue.path[0] as QuoteFieldErrorKey | undefined
-        if (key && key in dict.quoteForm.errors && !nextErrors[key]) {
-          nextErrors[key] = dict.quoteForm.errors[key]
-        }
-      }
-      setErrors(nextErrors)
-      if (nextErrors.servicesNeeded) {
-        firstServiceChipRef.current?.focus()
-      }
+      showFieldErrors(collectFieldErrors(parsed.error.issues))
       return
     }
 
-    setErrors({})
-    setStep(2)
+    startToken.refreshIfNeeded()
+    goToStep(2)
   }
 
   const handleNextFromStep2 = (): void => {
@@ -307,54 +535,36 @@ export function QuoteForm({
     })
 
     if (!parsed.success) {
-      const nextErrors: Partial<Record<QuoteFieldErrorKey, string>> = {}
-      for (const issue of parsed.error.issues) {
-        const key = issue.path[0] as QuoteFieldErrorKey | undefined
-        if (key && key in dict.quoteForm.errors && !nextErrors[key]) {
-          nextErrors[key] = dict.quoteForm.errors[key]
-        }
-      }
-      setErrors(nextErrors)
-
-      if (nextErrors.name) {
-        nameInputRef.current?.focus()
-      } else if (nextErrors.company) {
-        companyInputRef.current?.focus()
-      } else if (nextErrors.phone) {
-        phoneInputRef.current?.focus()
-      } else if (nextErrors.email) {
-        emailInputRef.current?.focus()
-      }
+      showFieldErrors(collectFieldErrors(parsed.error.issues))
       return
     }
 
-    setErrors({})
-    setStep(3)
+    startToken.refreshIfNeeded()
+    goToStep(3)
   }
 
   const handleSubmitStep3 = async (event: SyntheticEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault()
+    if (submitInFlightRef.current) return
 
     const step3Parsed = quoteStep3Schema.safeParse({
       message,
       consent,
     })
-
     if (!step3Parsed.success) {
-      const nextErrors: Partial<Record<QuoteFieldErrorKey, string>> = {}
-      for (const issue of step3Parsed.error.issues) {
-        const key = issue.path[0] as QuoteFieldErrorKey | undefined
-        if (key && key in dict.quoteForm.errors && !nextErrors[key]) {
-          nextErrors[key] = dict.quoteForm.errors[key]
-        }
-      }
-      setErrors(nextErrors)
+      showFieldErrors(collectFieldErrors(step3Parsed.error.issues))
+      return
+    }
 
-      if (nextErrors.message) {
-        messageInputRef.current?.focus()
-      } else if (nextErrors.consent) {
-        consentInputRef.current?.focus()
-      }
+    const step1Parsed = quoteStep1Schema.safeParse({
+      projectType,
+      projectStage,
+      servicesNeeded,
+      projectLocation,
+      attachmentFileName,
+    })
+    if (!step1Parsed.success) {
+      showFieldErrors(collectFieldErrors(step1Parsed.error.issues))
       return
     }
 
@@ -366,69 +576,55 @@ export function QuoteForm({
       email,
       preferredContact,
     })
-
     if (!step2Parsed.success) {
-      const nextErrors: Partial<Record<QuoteFieldErrorKey, string>> = {}
-      for (const issue of step2Parsed.error.issues) {
-        const key = issue.path[0] as QuoteFieldErrorKey | undefined
-        if (key && key in dict.quoteForm.errors && !nextErrors[key]) {
-          nextErrors[key] = dict.quoteForm.errors[key]
-        }
-      }
-      setErrors(nextErrors)
-      setStep(2)
+      showFieldErrors(collectFieldErrors(step2Parsed.error.issues))
       return
     }
 
-    const payload: QuoteSubmissionPayload = {
-      projectType,
-      projectStage,
-      servicesNeeded,
-      projectLocation,
-      attachmentFileName,
-      name: step2Parsed.data.name,
-      company: step2Parsed.data.company,
-      phone: step2Parsed.data.phone,
-      email: step2Parsed.data.email,
-      preferredContact: step2Parsed.data.preferredContact,
-      message: step3Parsed.data.message,
-      consent: true,
-      locale,
-      sourcePage: resolvedSourcePage,
-      honeypot,
-      startedAtMs,
-      startToken,
-      turnstileToken: '',
-    }
-
+    submitInFlightRef.current = true
     setErrors({})
     setFormError(null)
     setIsSubmitting(true)
     try {
+      const token = await startToken.ensure()
+      if (token === null) {
+        setFormError('unavailable')
+        return
+      }
+      const payload: QuoteSubmissionPayload = {
+        ...step1Parsed.data,
+        name: step2Parsed.data.name,
+        company: step2Parsed.data.company,
+        phone: step2Parsed.data.phone,
+        email: step2Parsed.data.email,
+        preferredContact: step2Parsed.data.preferredContact,
+        message: step3Parsed.data.message,
+        consent: true,
+        locale,
+        sourcePage: resolvedSourcePage,
+        honeypot,
+        startedAtMs,
+        startToken: token,
+        turnstileToken: '',
+      }
       if (onSubmitAction) {
         const result = await onSubmitAction(payload)
         if (!result.ok) {
           if (result.fieldErrors && Object.keys(result.fieldErrors).length > 0) {
-            const serverErrors = result.fieldErrors
-            setErrors(serverErrors)
-            const keys = Object.keys(serverErrors)
-            if (keys.some((key) => STEP_1_FIELD_KEYS.has(key))) {
-              setStep(1)
-            } else if (keys.some((key) => STEP_2_FIELD_KEYS.has(key))) {
-              setStep(2)
-            } else if (serverErrors.consent) {
-              consentInputRef.current?.focus()
-            }
+            showFieldErrors(result.fieldErrors)
             return
           }
           setFormError(result.formError ?? 'unavailable')
           return
         }
       }
+      // P5-T5 item 2: the sent request leaves the form, and a second request starts empty.
+      resetForm()
       setIsSuccessOpen(true)
     } catch {
       setFormError('unavailable')
     } finally {
+      submitInFlightRef.current = false
       setIsSubmitting(false)
     }
   }
@@ -436,9 +632,7 @@ export function QuoteForm({
   const handleCloseSuccessModal = (): void => {
     setIsSuccessOpen(false)
     setFormError(null)
-    requestAnimationFrame(() => {
-      formContainerRef.current?.querySelector<HTMLButtonElement>('[data-quote-submit]')?.focus()
-    })
+    focusAfterDialog()
   }
 
   const handleModalKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>): void => {
@@ -450,7 +644,20 @@ export function QuoteForm({
 
   const stepCounterText = formatStepCounter(dict.quoteForm.stepHeaderTemplate, step, 3)
 
-  const summaryServicesText = servicesNeeded.map((svc) => dict.quoteForm.services[svc]).join(', ')
+  const notSelected = dict.quoteForm.summaryNotSelected
+  const summaryProjectTypeText = projectType
+    ? dict.quoteForm.projectTypes[projectType]
+    : notSelected
+  const summaryProjectStageText = projectStage
+    ? dict.quoteForm.projectStages[projectStage]
+    : notSelected
+  const summaryServicesText =
+    servicesNeeded.length > 0
+      ? servicesNeeded.map((svc) => dict.quoteForm.services[svc]).join(', ')
+      : notSelected
+  const summaryLocationText = projectLocation
+    ? dict.quoteForm.locations[projectLocation]
+    : notSelected
   const displayPhone = phone.trim()
     ? formatPhoneForDisplay(resolvePhoneCandidate(phone))
     : `${dict.quoteForm.mobilePrefix} ${dict.quoteForm.mobilePlaceholder}`
@@ -459,6 +666,14 @@ export function QuoteForm({
     attachmentFileName || (initialStep === 3 && !name.trim())
       ? dict.quoteForm.summaryOneFileAttached
       : dict.quoteForm.summaryNoFiles
+
+  // P5-T5 item 7: the visible marker is hidden from screen readers; the control itself carries
+  // `required` (or, for the services buttons, a screen-reader text in the legend).
+  const requiredMark = (
+    <span className={styles.requiredMark} aria-hidden="true">
+      {dict.quoteForm.requiredMarker}
+    </span>
+  )
 
   return (
     <>
@@ -487,7 +702,12 @@ export function QuoteForm({
           <p className={`${styles.stepCounter} t-label-caps`} aria-live="polite" data-step-counter>
             {stepCounterText}
           </p>
-          <h3 className={`${styles.stepTitle} t-h4`}>
+          <h3
+            ref={stepHeadingRef}
+            tabIndex={-1}
+            className={`${styles.stepTitle} t-h4`}
+            data-step-heading
+          >
             {step === 1
               ? dict.quoteForm.step1Title
               : step === 2
@@ -499,6 +719,9 @@ export function QuoteForm({
           ) : step === 3 ? (
             <p className={`${styles.stepSubtitle} t-body-s`}>{dict.quoteForm.step3Subtitle}</p>
           ) : null}
+          <p className={`${styles.requiredNote} t-caption-s`} data-required-note>
+            {dict.quoteForm.requiredFieldsNote}
+          </p>
         </div>
 
         <form
@@ -510,13 +733,19 @@ export function QuoteForm({
         >
           {/* Visually hidden Honeypot + timestamp (`I6`) */}
           <div className={styles.honeypotWrap} aria-hidden="true">
-            <label htmlFor="quote-company-website">{dict.quoteForm.honeypotLabel}</label>
+            <label htmlFor="quote-hp-extra">{dict.quoteForm.honeypotLabel}</label>
             <input
-              id="quote-company-website"
-              name="companyWebsite"
+              id="quote-hp-extra"
+              name="qf_extra_note"
               type="text"
               tabIndex={-1}
               autoComplete="off"
+              aria-hidden="true"
+              data-1p-ignore=""
+              data-lpignore="true"
+              data-bwignore="true"
+              data-form-type="other"
+              data-honeypot
               value={honeypot}
               onChange={(event) => {
                 setHoneypot(event.target.value)
@@ -537,18 +766,28 @@ export function QuoteForm({
                     className={`${styles.fieldLabel} t-label-caps`}
                   >
                     {dict.quoteForm.projectTypeLabel}
+                    {requiredMark}
                   </label>
                   <div className={styles.selectWrap}>
                     <select
                       id="quote-project-type"
                       name="projectType"
+                      required
                       value={projectType}
+                      aria-invalid={Boolean(errors.projectType)}
+                      aria-describedby={errors.projectType ? 'quote-project-type-error' : undefined}
                       onChange={(event) => {
                         setProjectType(event.target.value as QuoteProjectType)
+                        if (errors.projectType) {
+                          setErrors((curr) => ({ ...curr, projectType: undefined }))
+                        }
                       }}
-                      className={`${styles.selectControl} t-body-s`}
+                      className={`${styles.selectControl} ${errors.projectType ? styles.inputError : ''} t-body-s`}
                       data-field="projectType"
                     >
+                      <option value="" disabled>
+                        {dict.quoteForm.selectPlaceholder}
+                      </option>
                       {QUOTE_PROJECT_TYPE_VALUES.map((val) => (
                         <option key={val} value={val}>
                           {dict.quoteForm.projectTypes[val]}
@@ -557,6 +796,16 @@ export function QuoteForm({
                     </select>
                     <SelectChevronSvg />
                   </div>
+                  {errors.projectType ? (
+                    <p
+                      id="quote-project-type-error"
+                      role="alert"
+                      className={`${styles.errorText} t-caption`}
+                      data-error-for="projectType"
+                    >
+                      {errors.projectType}
+                    </p>
+                  ) : null}
                 </div>
 
                 <div className={styles.fieldGroup}>
@@ -565,18 +814,30 @@ export function QuoteForm({
                     className={`${styles.fieldLabel} t-label-caps`}
                   >
                     {dict.quoteForm.projectStageLabel}
+                    {requiredMark}
                   </label>
                   <div className={styles.selectWrap}>
                     <select
                       id="quote-project-stage"
                       name="projectStage"
+                      required
                       value={projectStage}
+                      aria-invalid={Boolean(errors.projectStage)}
+                      aria-describedby={
+                        errors.projectStage ? 'quote-project-stage-error' : undefined
+                      }
                       onChange={(event) => {
                         setProjectStage(event.target.value as QuoteProjectStage)
+                        if (errors.projectStage) {
+                          setErrors((curr) => ({ ...curr, projectStage: undefined }))
+                        }
                       }}
-                      className={`${styles.selectControl} t-body-s`}
+                      className={`${styles.selectControl} ${errors.projectStage ? styles.inputError : ''} t-body-s`}
                       data-field="projectStage"
                     >
+                      <option value="" disabled>
+                        {dict.quoteForm.selectPlaceholder}
+                      </option>
                       {QUOTE_PROJECT_STAGE_VALUES.map((val) => (
                         <option key={val} value={val}>
                           {dict.quoteForm.projectStages[val]}
@@ -585,6 +846,16 @@ export function QuoteForm({
                     </select>
                     <SelectChevronSvg />
                   </div>
+                  {errors.projectStage ? (
+                    <p
+                      id="quote-project-stage-error"
+                      role="alert"
+                      className={`${styles.errorText} t-caption`}
+                      data-error-for="projectStage"
+                    >
+                      {errors.projectStage}
+                    </p>
+                  ) : null}
                 </div>
               </div>
 
@@ -595,6 +866,8 @@ export function QuoteForm({
               >
                 <legend className={`${styles.fieldLabel} t-label-caps`}>
                   {dict.quoteForm.servicesNeededLabel}
+                  {requiredMark}
+                  <span className="sr-only"> {dict.quoteForm.requiredScreenReaderText}</span>
                 </legend>
                 <div className={styles.chipsRow}>
                   {QUOTE_SERVICE_NEEDED_VALUES.map((service, idx) => {
@@ -640,18 +913,30 @@ export function QuoteForm({
                   className={`${styles.fieldLabel} t-label-caps`}
                 >
                   {dict.quoteForm.projectLocationLabel}
+                  {requiredMark}
                 </label>
                 <div className={styles.selectWrap}>
                   <select
                     id="quote-project-location"
                     name="projectLocation"
+                    required
                     value={projectLocation}
+                    aria-invalid={Boolean(errors.projectLocation)}
+                    aria-describedby={
+                      errors.projectLocation ? 'quote-project-location-error' : undefined
+                    }
                     onChange={(event) => {
                       setProjectLocation(event.target.value as QuoteProjectLocation)
+                      if (errors.projectLocation) {
+                        setErrors((curr) => ({ ...curr, projectLocation: undefined }))
+                      }
                     }}
-                    className={`${styles.selectControl} t-body-s`}
+                    className={`${styles.selectControl} ${errors.projectLocation ? styles.inputError : ''} t-body-s`}
                     data-field="projectLocation"
                   >
+                    <option value="" disabled>
+                      {dict.quoteForm.selectPlaceholder}
+                    </option>
                     {QUOTE_PROJECT_LOCATION_VALUES.map((val) => (
                       <option key={val} value={val}>
                         {dict.quoteForm.locations[val]}
@@ -660,6 +945,16 @@ export function QuoteForm({
                   </select>
                   <SelectChevronSvg />
                 </div>
+                {errors.projectLocation ? (
+                  <p
+                    id="quote-project-location-error"
+                    role="alert"
+                    className={`${styles.errorText} t-caption`}
+                    data-error-for="projectLocation"
+                  >
+                    {errors.projectLocation}
+                  </p>
+                ) : null}
               </div>
 
               {/* Upload Drawings or BOQ (`103:387`) */}
@@ -715,6 +1010,7 @@ export function QuoteForm({
                 <div className={styles.fieldGroup}>
                   <label htmlFor="quote-name" className={`${styles.fieldLabel} t-label-caps`}>
                     {dict.quoteForm.fullNameLabel}
+                    {requiredMark}
                   </label>
                   <input
                     ref={nameInputRef}
@@ -722,6 +1018,8 @@ export function QuoteForm({
                     name="name"
                     type="text"
                     required
+                    autoComplete="name"
+                    maxLength={QUOTE_FIELD_MAX_LENGTH.name}
                     value={name}
                     placeholder={dict.quoteForm.fullNamePlaceholder}
                     aria-invalid={Boolean(errors.name)}
@@ -756,6 +1054,8 @@ export function QuoteForm({
                     id="quote-company"
                     name="company"
                     type="text"
+                    autoComplete="organization"
+                    maxLength={QUOTE_FIELD_MAX_LENGTH.company}
                     value={company}
                     placeholder={dict.quoteForm.companyPlaceholder}
                     aria-invalid={Boolean(errors.company)}
@@ -786,6 +1086,7 @@ export function QuoteForm({
                 <div className={styles.fieldGroup}>
                   <label htmlFor="quote-phone" className={`${styles.fieldLabel} t-label-caps`}>
                     {dict.quoteForm.mobileWhatsappLabel}
+                    {requiredMark}
                   </label>
                   <div
                     className={`${styles.phoneInputWrap} ${errors.phone ? styles.inputError : ''}`}
@@ -801,6 +1102,9 @@ export function QuoteForm({
                       type="tel"
                       dir="ltr"
                       required
+                      autoComplete="tel"
+                      inputMode="tel"
+                      maxLength={QUOTE_FIELD_MAX_LENGTH.phone}
                       value={phone}
                       placeholder={dict.quoteForm.mobilePlaceholder}
                       aria-invalid={Boolean(errors.phone)}
@@ -830,6 +1134,7 @@ export function QuoteForm({
                 <div className={styles.fieldGroup}>
                   <label htmlFor="quote-email" className={`${styles.fieldLabel} t-label-caps`}>
                     {dict.quoteForm.emailLabel}
+                    {requiredMark}
                   </label>
                   <input
                     ref={emailInputRef}
@@ -838,6 +1143,8 @@ export function QuoteForm({
                     type="email"
                     dir="ltr"
                     required
+                    autoComplete="email"
+                    maxLength={QUOTE_FIELD_MAX_LENGTH.email}
                     value={email}
                     placeholder={dict.quoteForm.emailPlaceholder}
                     aria-invalid={Boolean(errors.email)}
@@ -899,8 +1206,7 @@ export function QuoteForm({
                 <button
                   type="button"
                   onClick={() => {
-                    setErrors({})
-                    setStep(1)
+                    goToStep(1)
                   }}
                   className={`${styles.backBtn} t-label-button`}
                   data-quote-back="step-2"
@@ -934,7 +1240,7 @@ export function QuoteForm({
                     {dict.quoteForm.summaryProjectLabel}
                   </span>
                   <span className={`${styles.summaryValue} t-body-s`}>
-                    {`${dict.quoteForm.projectTypes[projectType]} · ${dict.quoteForm.projectStages[projectStage]}`}
+                    {`${summaryProjectTypeText} · ${summaryProjectStageText}`}
                   </span>
                 </div>
                 <div className={styles.summaryRow}>
@@ -947,9 +1253,7 @@ export function QuoteForm({
                   <span className={`${styles.summaryLabel} t-body-s`}>
                     {dict.quoteForm.summaryLocationLabel}
                   </span>
-                  <span className={`${styles.summaryValue} t-body-s`}>
-                    {dict.quoteForm.locations[projectLocation]}
-                  </span>
+                  <span className={`${styles.summaryValue} t-body-s`}>{summaryLocationText}</span>
                 </div>
                 <div className={styles.summaryRow}>
                   <span className={`${styles.summaryLabel} t-body-s`}>
@@ -975,6 +1279,7 @@ export function QuoteForm({
                   id="quote-message"
                   name="message"
                   rows={3}
+                  maxLength={QUOTE_FIELD_MAX_LENGTH.message}
                   value={message}
                   placeholder={dict.quoteForm.messagePlaceholder}
                   aria-invalid={Boolean(errors.message)}
@@ -1018,6 +1323,7 @@ export function QuoteForm({
                     id="quote-consent"
                     name="consent"
                     type="checkbox"
+                    required
                     checked={consent}
                     aria-invalid={Boolean(errors.consent)}
                     aria-describedby={errors.consent ? 'quote-consent-error' : undefined}
@@ -1034,11 +1340,14 @@ export function QuoteForm({
                     <span>{dict.quoteForm.consentPrefix}</span>{' '}
                     <CmsLink
                       href={`/${locale}/privacy`}
+                      newTab
                       className={styles.privacyLink}
                       data-privacy-link
                     >
                       {dict.quoteForm.consentPrivacyLinkLabel}
+                      <span className="sr-only"> {dict.quoteForm.opensInNewTab}</span>
                     </CmsLink>
+                    {requiredMark}
                   </span>
                 </label>
                 {errors.consent ? (
@@ -1057,8 +1366,7 @@ export function QuoteForm({
                 <button
                   type="button"
                   onClick={() => {
-                    setErrors({})
-                    setStep(2)
+                    goToStep(2)
                   }}
                   className={`${styles.backBtn} t-label-button`}
                   data-quote-back="step-3"

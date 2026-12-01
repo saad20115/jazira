@@ -317,6 +317,18 @@ export interface UiDictionary {
     consentPrefix: string
     consentPrivacyLinkLabel: string
     honeypotLabel: string
+    /** P5-T5 item 5: the empty first option of each select (nothing is pre-selected). */
+    selectPlaceholder: string
+    /** P5-T5 item 5: shown in the review summary for an answer that was not given. */
+    summaryNotSelected: string
+    /** P5-T5 item 7: the visible required marker (hidden from screen readers). */
+    requiredMarker: string
+    /** P5-T5 item 7: the screen-reader text for a required group of buttons. */
+    requiredScreenReaderText: string
+    /** P5-T5 item 7: explains the required marker. */
+    requiredFieldsNote: string
+    /** P5-T5 item 1: tells screen-reader users the privacy link opens a new tab. */
+    opensInNewTab: string
     sendRequestButton: string
     sendingButton: string
     projectTypes: {
@@ -686,7 +698,13 @@ export const arDictionary = {
     replyNote: 'سيقوم مهندس مختص بمراجعة طلبك والتواصل معك.',
     consentPrefix: 'أوافق على معالجة بياناتي وفقاً لـ',
     consentPrivacyLinkLabel: 'سياسة الخصوصية',
-    honeypotLabel: 'الموقع الإلكتروني للشركة (اتركه فارغاً)',
+    honeypotLabel: 'اترك هذا الحقل فارغاً',
+    selectPlaceholder: 'اختر…',
+    summaryNotSelected: 'لم يُحدَّد',
+    requiredMarker: '*',
+    requiredScreenReaderText: '(مطلوب)',
+    requiredFieldsNote: 'الحقول المعلَّمة بـ * مطلوبة.',
+    opensInNewTab: '(يُفتح في علامة تبويب جديدة)',
     sendRequestButton: 'إرسال الطلب',
     sendingButton: 'جارٍ الإرسال...',
     projectTypes: {

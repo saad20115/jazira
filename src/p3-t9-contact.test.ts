@@ -98,8 +98,8 @@ describe('P3-T9 — <QuoteForm> 3-step UI, Honeypot, Consent Link, and Message S
     expect(step1Html).toContain('Your project')
     expect(step1Html).toContain('Upload drawings or BOQ')
     expect(step1Html).toContain('Continue to contact details')
-    // Honeypot + timestamp (I6)
-    expect(step1Html).toContain('name="companyWebsite"')
+    // Honeypot + timestamp (I6). P5-T5 item 10 renamed the field so autofill leaves it alone.
+    expect(step1Html).toContain('name="qf_extra_note"')
     expect(step1Html).toContain('tabindex="-1"')
     expect(step1Html).toContain('autoComplete="off"')
     expect(step1Html).toContain('name="startedAtMs"')
@@ -112,8 +112,19 @@ describe('P3-T9 — <QuoteForm> 3-step UI, Honeypot, Consent Link, and Message S
     expect(step2Html).toContain('So the right engineer can reach you.')
     expect(step2Html).toContain('Continue to review')
 
+    // P5-T5 item 5: the form no longer pre-selects these answers, so the review summary gets them
+    // from `initialAnswers` (the same values the old defaults had).
     const step3Html = renderToStaticMarkup(
-      React.createElement(QuoteForm, { locale: 'en', initialStep: 3 }),
+      React.createElement(QuoteForm, {
+        locale: 'en',
+        initialStep: 3,
+        initialAnswers: {
+          projectType: 'hotel-tower',
+          projectStage: 'design',
+          servicesNeeded: ['hvac', 'fire-fighting'],
+          projectLocation: 'makkah',
+        },
+      }),
     )
     expect(step3Html).toContain('STEP 3 OF 3')
     expect(step3Html).toContain('Review &amp; send')
