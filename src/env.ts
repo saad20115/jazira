@@ -150,9 +150,17 @@ function secretFieldSchema(varName: 'PAYLOAD_SECRET' | 'IP_HASH_SALT') {
     )
 }
 
-function storageDirSchema(varName: 'MEDIA_DIR' | 'VIDEOS_DIR' | 'UPLOAD_TMP_DIR') {
-  const exampleSubdir =
-    varName === 'MEDIA_DIR' ? 'media' : varName === 'VIDEOS_DIR' ? 'videos' : 'tmp'
+type StorageDirVarName = 'MEDIA_DIR' | 'VIDEOS_DIR' | 'UPLOAD_TMP_DIR' | 'QUOTE_ATTACHMENTS_DIR'
+
+const STORAGE_DIR_EXAMPLE_SUBDIR: Record<StorageDirVarName, string> = {
+  MEDIA_DIR: 'media',
+  VIDEOS_DIR: 'videos',
+  UPLOAD_TMP_DIR: 'tmp',
+  QUOTE_ATTACHMENTS_DIR: 'quote-attachments',
+}
+
+function storageDirSchema(varName: StorageDirVarName) {
+  const exampleSubdir = STORAGE_DIR_EXAMPLE_SUBDIR[varName]
   return z
     .string()
     .trim()
@@ -297,6 +305,8 @@ const envSchema = z
     MEDIA_DIR: storageDirSchema('MEDIA_DIR'),
     VIDEOS_DIR: storageDirSchema('VIDEOS_DIR'),
     UPLOAD_TMP_DIR: storageDirSchema('UPLOAD_TMP_DIR'),
+    // P5-T4: the quote form's private attachments (PDF, JPEG, PNG), served only to staff.
+    QUOTE_ATTACHMENTS_DIR: storageDirSchema('QUOTE_ATTACHMENTS_DIR'),
     PAYLOAD_JOBS_AUTORUN: jobsAutoRunSchema,
     SMTP_HOST: smtpHostSchema,
     SMTP_PORT: smtpPortSchema,
@@ -358,6 +368,20 @@ const envSchema = z
         'UPLOAD_TMP_DIR must be outside MEDIA_DIR and VIDEOS_DIR (neither equal to nor nested inside either served directory).',
     },
   )
+  // P5-T4: the private quote attachments never share a directory with another upload store.
+  .refine(
+    (data) =>
+      [data.MEDIA_DIR, data.VIDEOS_DIR, data.UPLOAD_TMP_DIR].every(
+        (other) =>
+          !isSameOrSubdirectory(other, data.QUOTE_ATTACHMENTS_DIR) &&
+          !isSameOrSubdirectory(data.QUOTE_ATTACHMENTS_DIR, other),
+      ),
+    {
+      path: ['QUOTE_ATTACHMENTS_DIR'],
+      message:
+        'QUOTE_ATTACHMENTS_DIR must be separate from MEDIA_DIR, VIDEOS_DIR and UPLOAD_TMP_DIR (neither equal to nor nested inside any of them).',
+    },
+  )
 
 export type Env = z.infer<typeof envSchema>
 
@@ -367,6 +391,7 @@ export function parseEnv(rawEnv: Record<string, string | undefined>): Env {
   const rawMediaDir = rawEnv.MEDIA_DIR?.trim()
   const rawVideosDir = rawEnv.VIDEOS_DIR?.trim()
   const rawUploadTmpDir = rawEnv.UPLOAD_TMP_DIR?.trim()
+  const rawQuoteAttachmentsDir = rawEnv.QUOTE_ATTACHMENTS_DIR?.trim()
   const rawJobsAutoRun = rawEnv.PAYLOAD_JOBS_AUTORUN?.trim()
   const rawSmtpHost = rawEnv.SMTP_HOST?.trim()
   const rawSmtpPort = rawEnv.SMTP_PORT?.trim()
@@ -386,6 +411,9 @@ export function parseEnv(rawEnv: Record<string, string | undefined>): Env {
     UPLOAD_TMP_DIR: rawUploadTmpDir
       ? rawUploadTmpDir
       : path.resolve(os.tmpdir(), 'aljazira-uploads'),
+    QUOTE_ATTACHMENTS_DIR: rawQuoteAttachmentsDir
+      ? rawQuoteAttachmentsDir
+      : path.resolve(process.cwd(), 'quote-attachments'),
     PAYLOAD_JOBS_AUTORUN: rawJobsAutoRun
       ? rawJobsAutoRun
       : isProductionRuntime
@@ -446,6 +474,8 @@ function loadEnv(): Env {
       MEDIA_DIR: process.env.MEDIA_DIR || path.resolve(process.cwd(), 'media'),
       VIDEOS_DIR: process.env.VIDEOS_DIR || path.resolve(process.cwd(), 'videos'),
       UPLOAD_TMP_DIR: process.env.UPLOAD_TMP_DIR || path.resolve(os.tmpdir(), 'aljazira-uploads'),
+      QUOTE_ATTACHMENTS_DIR:
+        process.env.QUOTE_ATTACHMENTS_DIR || path.resolve(process.cwd(), 'quote-attachments'),
       PAYLOAD_JOBS_AUTORUN:
         process.env.PAYLOAD_JOBS_AUTORUN || BUILD_PHASE_FALLBACK_ENV.PAYLOAD_JOBS_AUTORUN,
       SMTP_HOST: process.env.SMTP_HOST || BUILD_PHASE_FALLBACK_ENV.SMTP_HOST,

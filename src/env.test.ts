@@ -28,11 +28,15 @@ describe('parseEnv (S1, S2)', () => {
     delete envWithoutDirs.MEDIA_DIR
     delete envWithoutDirs.VIDEOS_DIR
     delete envWithoutDirs.UPLOAD_TMP_DIR
+    delete envWithoutDirs.QUOTE_ATTACHMENTS_DIR
     const parsedFromProcessDefaults = parseEnv(envWithoutDirs)
     expect(parsedFromProcessDefaults.MEDIA_DIR).toBe(path.resolve(process.cwd(), 'media'))
     expect(parsedFromProcessDefaults.VIDEOS_DIR).toBe(path.resolve(process.cwd(), 'videos'))
     expect(parsedFromProcessDefaults.UPLOAD_TMP_DIR).toBe(
       path.resolve(os.tmpdir(), 'aljazira-uploads'),
+    )
+    expect(parsedFromProcessDefaults.QUOTE_ATTACHMENTS_DIR).toBe(
+      path.resolve(process.cwd(), 'quote-attachments'),
     )
 
     const raw = createValidRawEnv()
@@ -42,11 +46,48 @@ describe('parseEnv (S1, S2)', () => {
       MEDIA_DIR: path.resolve(process.cwd(), 'media'),
       VIDEOS_DIR: path.resolve(process.cwd(), 'videos'),
       UPLOAD_TMP_DIR: path.resolve(os.tmpdir(), 'aljazira-uploads'),
+      QUOTE_ATTACHMENTS_DIR: path.resolve(process.cwd(), 'quote-attachments'),
       PAYLOAD_JOBS_AUTORUN: true,
       SMTP_HOST: '127.0.0.1',
       SMTP_PORT: 1025,
       TURNSTILE_ENABLED: false,
     })
+  })
+
+  it('P5-T4: validates QUOTE_ATTACHMENTS_DIR as an absolute path outside public/ and apart from every other upload store', () => {
+    const customDir = path.resolve(process.cwd(), 'custom-quote-attachments')
+    expect(
+      parseEnv({ ...createValidRawEnv(), QUOTE_ATTACHMENTS_DIR: customDir }).QUOTE_ATTACHMENTS_DIR,
+    ).toBe(customDir)
+
+    expect(() =>
+      parseEnv({ ...createValidRawEnv(), QUOTE_ATTACHMENTS_DIR: 'relative/quote-attachments' }),
+    ).toThrow(/QUOTE_ATTACHMENTS_DIR.*absolute/i)
+    expect(() =>
+      parseEnv({
+        ...createValidRawEnv(),
+        QUOTE_ATTACHMENTS_DIR: path.resolve(process.cwd(), 'public/quote-attachments'),
+      }),
+    ).toThrow(/QUOTE_ATTACHMENTS_DIR.*public/i)
+
+    for (const [otherVar, otherDir] of [
+      ['MEDIA_DIR', path.resolve(process.cwd(), 'media')],
+      ['VIDEOS_DIR', path.resolve(process.cwd(), 'videos')],
+      ['UPLOAD_TMP_DIR', path.resolve(os.tmpdir(), 'aljazira-uploads')],
+    ] as const) {
+      // Equal to, inside, or around another upload store.
+      for (const quoteDir of [otherDir, path.join(otherDir, 'quotes'), path.dirname(otherDir)]) {
+        expect(
+          () =>
+            parseEnv({
+              ...createValidRawEnv(),
+              [otherVar]: otherDir,
+              QUOTE_ATTACHMENTS_DIR: quoteDir,
+            }),
+          `${otherVar} vs ${quoteDir}`,
+        ).toThrow(/QUOTE_ATTACHMENTS_DIR.*separate/i)
+      }
+    }
   })
 
   it('requires PAYLOAD_JOBS_AUTORUN to be explicitly set in production while defaulting to true in dev/test (P2-T4 R-14)', () => {
