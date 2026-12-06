@@ -12,6 +12,7 @@ import {
   initTransaction,
   killTransaction,
   type Payload,
+  ValidationError,
   type Where,
 } from 'payload'
 
@@ -19,6 +20,7 @@ import { env } from '@/env'
 import {
   generateQuoteAttachmentStoredName,
   QUOTE_ATTACHMENT_STORED_NAME_PATTERN,
+  QuoteAttachmentRejectedError,
   type QuoteAttachmentMimeType,
 } from '@/lib/quote/schema'
 import type { Config } from '@/payload-types'
@@ -822,6 +824,7 @@ export async function createPublicQuoteRequest(
   }
   const storedNames: string[] = []
   let doc: { id: number }
+  let savingAttachments = true
   try {
     const attachmentIds: number[] = []
     for (const attachment of attachments) {
@@ -846,6 +849,7 @@ export async function createPublicQuoteRequest(
       }
       attachmentIds.push(stored.id)
     }
+    savingAttachments = false
     doc = await payload.create({
       collection: 'quote-requests',
       data: {
@@ -864,6 +868,11 @@ export async function createPublicQuoteRequest(
   } catch (error) {
     await killTransaction(req)
     await removeQuoteAttachmentFiles(storedNames)
+    // V-P5T4-2: the upload refused one of the files (Payload's own checks, such as its PDF
+    // check). The handler shows the attachments message for this, not "try again later".
+    if (savingAttachments && error instanceof ValidationError) {
+      throw new QuoteAttachmentRejectedError({ cause: error })
+    }
     throw error
   }
   try {

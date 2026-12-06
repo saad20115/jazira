@@ -398,6 +398,52 @@ describe('P5-T4 integration — quote form attachments', { shuffle: false }, () 
       ).rejects.toThrow()
       expect(await counts()).toEqual(before)
     })
+
+    it('V-P5T4-2: a PDF that fails Payload validatePDF (no xref or %%EOF at its end) gets 400 attachments; nothing is stored', async () => {
+      const encode = (text: string) => new TextEncoder().encode(text)
+      const cases: Array<[string, Uint8Array]> = [
+        ['no xref, no %%EOF', encode('%PDF-1.7\n1 0 obj\n<<>>\nendobj\n')],
+        ['no xref', encode('%PDF-1.7\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n')],
+        // Markers present, but more than 1 KB from the end, where Payload does not look.
+        ['markers too far from the end', encode(`%PDF-1.7\nxref\n%%EOF\n${'x'.repeat(2000)}`)],
+      ]
+      for (const [label, data] of cases) {
+        const before = await counts()
+        const sent = await submit([
+          { name: 'site photo.png', data: pngBytes },
+          { name: 'damaged.pdf', data },
+        ])
+        expect(sent.status, label).toBe(400)
+        expect(sent.json, label).toEqual(ATTACHMENTS_REFUSED)
+        expect(await counts(), label).toEqual(before)
+      }
+    })
+
+    it('V-P5T4-2: a file the upload refuses during the save also gets 400 attachments; nothing is stored', async () => {
+      // The route's own check passes; the stored copy is then damaged on its way into the save, so
+      // the upload's own validation refuses it inside the transaction.
+      const before = await counts()
+      const original = payload.create.bind(payload)
+      const spy = vi.spyOn(payload, 'create').mockImplementation((args) => {
+        // The PNG is stored first; the PDF after it is refused, so the PNG must be removed too.
+        if (args.collection === 'quote-attachments' && args.file?.mimetype === 'application/pdf') {
+          const data = args.file.data.subarray(0, 64)
+          return original({ ...args, file: { ...args.file, data, size: data.length } })
+        }
+        return original(args)
+      })
+      const sent = await submit([
+        { name: 'site photo.png', data: pngBytes },
+        { name: 'plan.pdf', data: pdfBytes },
+      ])
+      expect(
+        spy.mock.calls.filter(([args]) => args.collection === 'quote-attachments'),
+      ).toHaveLength(2)
+      spy.mockRestore()
+      expect(sent.status).toBe(400)
+      expect(sent.json).toEqual(ATTACHMENTS_REFUSED)
+      expect(await counts()).toEqual(before)
+    })
   })
 
   describe('item 3 — server-side limits, all or nothing', () => {

@@ -3,12 +3,15 @@ import { describe, expect, it } from 'vitest'
 import {
   checkQuoteAttachment,
   detectQuoteAttachmentType,
+  isIntactQuotePdfTail,
   QUOTE_ATTACHMENT_ACCEPT,
   QUOTE_ATTACHMENT_DISPLAY_NAME_MAX_LENGTH,
   QUOTE_ATTACHMENT_MAX_BYTES,
   QUOTE_ATTACHMENT_MAX_FILES,
+  QUOTE_ATTACHMENT_PDF_TAIL_BYTES,
   QUOTE_SUBMISSION_MAX_BODY_BYTES,
   quoteAttachmentExtension,
+  quoteAttachmentTail,
   sanitizeQuoteAttachmentDisplayName,
 } from './lib/quote/schema'
 
@@ -17,6 +20,8 @@ import {
  * server-side path (route, handler, collection) is covered in tests/int/p5-t4.int.test.ts.
  */
 const PDF = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37])
+/** The end of an intact PDF: a cross-reference table, then the end-of-file marker. */
+const PDF_TAIL = new TextEncoder().encode('xref\n0 1\n0000000000 65535 f \ntrailer\n<<>>\n%%EOF\n')
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46])
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
 const HTML = new TextEncoder().encode('<!doctype html><script>alert(1)</script>')
@@ -55,7 +60,7 @@ describe('P5-T4 item 2 — the type comes from the content, and the extension mu
       ['boq.png', PNG, 'image/png'],
     ]
     for (const [name, header, mimeType] of cases) {
-      expect(checkQuoteAttachment({ name, size: 2048, header }), name).toEqual({
+      expect(checkQuoteAttachment({ name, size: 2048, header, tail: PDF_TAIL }), name).toEqual({
         ok: true,
         mimeType,
       })
@@ -77,7 +82,7 @@ describe('P5-T4 item 2 — the type comes from the content, and the extension mu
       ['vector.svg', PNG],
     ]
     for (const [name, header] of refused) {
-      expect(checkQuoteAttachment({ name, size: 2048, header }), name).toEqual({
+      expect(checkQuoteAttachment({ name, size: 2048, header, tail: PDF_TAIL }), name).toEqual({
         ok: false,
         problem: 'type',
       })
@@ -85,20 +90,92 @@ describe('P5-T4 item 2 — the type comes from the content, and the extension mu
   })
 
   it('refuses an empty file and a file over 10 MB, at the exact byte', () => {
-    expect(checkQuoteAttachment({ name: 'a.pdf', size: 0, header: PDF })).toEqual({
+    expect(checkQuoteAttachment({ name: 'a.pdf', size: 0, header: PDF, tail: PDF_TAIL })).toEqual({
       ok: false,
       problem: 'empty',
     })
     expect(
-      checkQuoteAttachment({ name: 'a.pdf', size: QUOTE_ATTACHMENT_MAX_BYTES, header: PDF }).ok,
+      checkQuoteAttachment({
+        name: 'a.pdf',
+        size: QUOTE_ATTACHMENT_MAX_BYTES,
+        header: PDF,
+        tail: PDF_TAIL,
+      }).ok,
     ).toBe(true)
     expect(
-      checkQuoteAttachment({ name: 'a.pdf', size: QUOTE_ATTACHMENT_MAX_BYTES + 1, header: PDF }),
+      checkQuoteAttachment({
+        name: 'a.pdf',
+        size: QUOTE_ATTACHMENT_MAX_BYTES + 1,
+        header: PDF,
+        tail: PDF_TAIL,
+      }),
     ).toEqual({ ok: false, problem: 'tooLarge' })
-    expect(checkQuoteAttachment({ name: 'a.pdf', size: 11 * 1024 * 1024, header: PDF })).toEqual({
+    expect(
+      checkQuoteAttachment({ name: 'a.pdf', size: 11 * 1024 * 1024, header: PDF, tail: PDF_TAIL }),
+    ).toEqual({
       ok: false,
       problem: 'tooLarge',
     })
+  })
+
+  it('V-P5T4-2: a PDF must pass the same check as Payload validatePDF: xref and %%EOF in its last 1 KB', () => {
+    const encode = (text: string) => new TextEncoder().encode(text)
+    const check = (tail: Uint8Array) =>
+      checkQuoteAttachment({ name: 'plan.pdf', size: 4096, header: PDF, tail })
+    expect(check(PDF_TAIL)).toEqual({ ok: true, mimeType: 'application/pdf' })
+    const damaged: Array<[string, Uint8Array]> = [
+      ['no %%EOF', encode('xref\n0 1\ntrailer\n')],
+      ['no xref', encode('trailer\n<<>>\n%%EOF\n')],
+      ['neither', encode('%PDF-1.7\nnothing else')],
+      ['empty tail', new Uint8Array(0)],
+    ]
+    for (const [label, tail] of damaged) {
+      expect(check(tail), label).toEqual({ ok: false, problem: 'damaged' })
+    }
+
+    // Only the last 1024 bytes count, as in Payload: markers further from the end are not enough.
+    const farFromEnd = new Uint8Array(QUOTE_ATTACHMENT_PDF_TAIL_BYTES + 64)
+    farFromEnd.set(PDF_TAIL, 0)
+    expect(isIntactQuotePdfTail(farFromEnd)).toBe(false)
+    const nearEnd = new Uint8Array(QUOTE_ATTACHMENT_PDF_TAIL_BYTES + 64)
+    nearEnd.set(PDF_TAIL, nearEnd.length - PDF_TAIL.length)
+    expect(isIntactQuotePdfTail(nearEnd)).toBe(true)
+
+    // quoteAttachmentTail hands the check the last 1024 bytes of a whole file.
+    const whole = new Uint8Array(5000)
+    whole.set(PDF, 0)
+    whole.set(PDF_TAIL, whole.length - PDF_TAIL.length)
+    expect(quoteAttachmentTail(whole)).toHaveLength(QUOTE_ATTACHMENT_PDF_TAIL_BYTES)
+    expect(
+      checkQuoteAttachment({
+        name: 'plan.pdf',
+        size: whole.length,
+        header: whole.subarray(0, 8),
+        tail: quoteAttachmentTail(whole),
+      }).ok,
+    ).toBe(true)
+    // Images are not held to the PDF check.
+    expect(
+      checkQuoteAttachment({ name: 'a.png', size: 2048, header: PNG, tail: new Uint8Array(0) }),
+    ).toEqual({ ok: true, mimeType: 'image/png' })
+  })
+
+  it('V-P5T4-2: agrees with Payload 3.91 validatePDF on the same bytes', async () => {
+    const { validatePDF } = await import('../node_modules/payload/dist/utilities/validatePDF.js')
+    const samples = [
+      `%PDF-1.4\n1 0 obj\n<<>>\nendobj\nxref\n0 1\n0000000000 65535 f \ntrailer\n<<>>\n%%EOF\n`,
+      `%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n`,
+      `%PDF-1.4\nxref\n`,
+      `%PDF-1.7\n${'x'.repeat(2000)}`,
+      `%PDF-1.7\nxref\n%%EOF\n${'x'.repeat(2000)}`,
+      `%PDF-1.7\n${'x'.repeat(2000)}xref\n%%EOF\n`,
+    ]
+    for (const sample of samples) {
+      const bytes = new TextEncoder().encode(sample)
+      expect(isIntactQuotePdfTail(quoteAttachmentTail(bytes)), sample.slice(0, 40)).toBe(
+        validatePDF(Buffer.from(bytes)),
+      )
+    }
   })
 
   it('reads the extension of the last path segment only', () => {

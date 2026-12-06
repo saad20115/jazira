@@ -66,6 +66,9 @@ describe('P5-T4 item 8 — the quote form upload box', () => {
         expect(text).toContain('JPG')
         expect(text).toContain('PNG')
       }
+      // V-P5T4-2: a damaged PDF has its own message in each language.
+      expect(dict.quoteForm.uploadErrorDamaged).toContain('PDF')
+      expect(dict.quoteForm.uploadErrorDamaged).not.toBe(dict.quoteForm.uploadErrorType)
       expect(formatAttachmentRemoveLabel(dict.quoteForm.uploadRemoveLabel, 'plan.pdf')).toContain(
         'plan.pdf',
       )

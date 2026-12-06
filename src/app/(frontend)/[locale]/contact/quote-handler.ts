@@ -15,6 +15,8 @@ import {
   QUOTE_ATTACHMENT_SIGNATURE_BYTES,
   QUOTE_MIN_FILL_TIME_MS,
   QUOTE_START_TOKEN_MAX_AGE_MS,
+  QuoteAttachmentRejectedError,
+  quoteAttachmentTail,
   type QuoteFieldErrorKey,
   type QuoteSubmissionPayload,
   quoteSubmissionSchema,
@@ -181,6 +183,7 @@ export function acceptQuoteAttachments(
       name: upload.name,
       size: Math.max(upload.size, upload.data.byteLength),
       header: upload.data.subarray(0, QUOTE_ATTACHMENT_SIGNATURE_BYTES),
+      tail: quoteAttachmentTail(upload.data),
     })
     if (!checked.ok) return null
     accepted.push({
@@ -314,7 +317,12 @@ export async function handleCountedQuoteSubmission(
       return { ok: true }
     }
     await deps.saveRequest(record, acceptedAttachments)
-  } catch {
+  } catch (error) {
+    // V-P5T4-2: the upload refused a file during the save; nothing was kept. Same message as the
+    // file check above, so a visitor is not told to retry a file that will never be accepted.
+    if (error instanceof QuoteAttachmentRejectedError) {
+      return { ok: false, formError: 'attachments' }
+    }
     return { ok: false, formError: 'unavailable' }
   }
   return { ok: true }

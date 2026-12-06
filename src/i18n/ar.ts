@@ -304,6 +304,8 @@ export interface UiDictionary {
     uploadErrorTooLarge: string
     uploadErrorType: string
     uploadErrorEmpty: string
+    /** V-P5T4-2: a PDF that fails the upload's own integrity check. */
+    uploadErrorDamaged: string
     continueToContact: string
     fullNameLabel: string
     fullNamePlaceholder: string
@@ -698,6 +700,7 @@ export const arDictionary = {
     uploadErrorTooLarge: 'يجب ألا يتجاوز حجم كل ملف 10 ميجابايت.',
     uploadErrorType: 'يمكن إرفاق ملفات PDF أو JPG أو PNG فقط.',
     uploadErrorEmpty: 'هذا الملف فارغ.',
+    uploadErrorDamaged: 'يبدو أن ملف PDF هذا تالف. صدّره مرة أخرى ثم أرفقه.',
     continueToContact: 'المتابعة إلى بيانات التواصل',
     fullNameLabel: 'الاسم الكامل',
     fullNamePlaceholder: 'أدخل اسمك الكامل',

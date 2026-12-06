@@ -297,6 +297,7 @@ export const enDictionary = {
     uploadErrorTooLarge: 'Each file must be 10 MB or smaller.',
     uploadErrorType: 'Only PDF, JPG or PNG files can be attached.',
     uploadErrorEmpty: 'This file is empty.',
+    uploadErrorDamaged: 'This PDF file seems damaged. Export it again, then attach it.',
     continueToContact: 'Continue to contact details',
     fullNameLabel: 'Full name',
     fullNamePlaceholder: 'Enter your full name',

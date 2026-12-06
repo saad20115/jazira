@@ -332,6 +332,36 @@ export const QUOTE_ATTACHMENT_ACCEPT = [
 export const QUOTE_ATTACHMENT_SIGNATURE_BYTES = 8
 
 /**
+ * How many bytes from the end of a PDF the integrity check reads. It matches Payload 3.91's own
+ * `validatePDF` (`payload/dist/utilities/validatePDF.js`), which the upload runs on every PDF:
+ * the last 1024 bytes (or the whole file, if shorter) must contain `xref` and `%%EOF`.
+ */
+export const QUOTE_ATTACHMENT_PDF_TAIL_BYTES = 1024
+
+/** The last bytes of a file, as the PDF integrity check reads them. */
+export function quoteAttachmentTail(data: Uint8Array): Uint8Array {
+  return data.subarray(Math.max(0, data.length - QUOTE_ATTACHMENT_PDF_TAIL_BYTES))
+}
+
+function includesAscii(bytes: Uint8Array, text: string): boolean {
+  const needle = Array.from(text, (char) => char.charCodeAt(0))
+  for (let start = 0; start + needle.length <= bytes.length; start += 1) {
+    if (needle.every((byte, offset) => bytes[start + offset] === byte)) return true
+  }
+  return false
+}
+
+/**
+ * V-P5T4-2: the same PDF check Payload runs at upload, on the file's last bytes (see
+ * `QUOTE_ATTACHMENT_PDF_TAIL_BYTES`). Run before anything is stored, so a damaged PDF gets the
+ * attachments message, in the browser and from the server, instead of failing inside the save.
+ */
+export function isIntactQuotePdfTail(tail: Uint8Array): boolean {
+  const end = tail.subarray(Math.max(0, tail.length - QUOTE_ATTACHMENT_PDF_TAIL_BYTES))
+  return includesAscii(end, '%%EOF') && includesAscii(end, 'xref')
+}
+
+/**
  * The largest quote submission body the server reads: three files at the limit, plus room for the
  * multipart framing and the form's text fields. Anything longer is refused before it is parsed.
  */
@@ -392,7 +422,7 @@ export function quoteAttachmentExtension(fileName: string): string {
   return dot > 0 && dot < base.length - 1 ? base.slice(dot + 1).toLowerCase() : ''
 }
 
-export type QuoteAttachmentProblem = 'empty' | 'tooLarge' | 'type'
+export type QuoteAttachmentProblem = 'empty' | 'tooLarge' | 'type' | 'damaged'
 
 export type QuoteAttachmentCheck =
   { ok: true; mimeType: QuoteAttachmentMimeType } | { ok: false; problem: QuoteAttachmentProblem }
@@ -400,12 +430,14 @@ export type QuoteAttachmentCheck =
 /**
  * One file against the owner limits: not empty, at most 10 MB, and content and extension of the
  * same allowed type. A file with no extension, an HTML file renamed `.pdf` or `.jpg`, an SVG
- * renamed `.png`, or a real PNG renamed `.pdf` is refused.
+ * renamed `.png`, or a real PNG renamed `.pdf` is refused. A PDF must also pass Payload's own PDF
+ * check (`isIntactQuotePdfTail`, on `tail`, the file's last bytes), or it is `damaged`.
  */
 export function checkQuoteAttachment(file: {
   name: string
   size: number
   header: Uint8Array
+  tail: Uint8Array
 }): QuoteAttachmentCheck {
   if (!Number.isFinite(file.size) || file.size <= 0) return { ok: false, problem: 'empty' }
   if (file.size > QUOTE_ATTACHMENT_MAX_BYTES) return { ok: false, problem: 'tooLarge' }
@@ -414,7 +446,22 @@ export function checkQuoteAttachment(file: {
   if (!QUOTE_ATTACHMENT_EXTENSIONS[mimeType].includes(quoteAttachmentExtension(file.name))) {
     return { ok: false, problem: 'type' }
   }
+  if (mimeType === 'application/pdf' && !isIntactQuotePdfTail(file.tail)) {
+    return { ok: false, problem: 'damaged' }
+  }
   return { ok: true, mimeType }
+}
+
+/**
+ * V-P5T4-2: thrown by the save when the upload itself refuses a file (Payload's `ValidationError`
+ * on a quote attachment), so the handler answers with the attachments message, not "try again".
+ * Pure (no Payload import), so the handler and its tests can recognise it without a database.
+ */
+export class QuoteAttachmentRejectedError extends Error {
+  constructor(options?: ErrorOptions) {
+    super('quote request: an attachment was refused by the upload', options)
+    this.name = 'QuoteAttachmentRejectedError'
+  }
 }
 
 /**

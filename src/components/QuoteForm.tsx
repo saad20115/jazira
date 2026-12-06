@@ -25,6 +25,7 @@ import {
   formatPhoneForDisplay,
   QUOTE_ATTACHMENT_ACCEPT,
   QUOTE_ATTACHMENT_MAX_FILES,
+  QUOTE_ATTACHMENT_PDF_TAIL_BYTES,
   QUOTE_ATTACHMENT_SIGNATURE_BYTES,
   QUOTE_FIELD_MAX_LENGTH,
   QUOTE_MIN_FILL_TIME_MS,
@@ -165,7 +166,11 @@ function formatAttachmentSize(
 /** Checks one chosen file in the browser, the same way the server will (content, size, name). */
 async function checkChosenFile(file: File): Promise<AttachmentRefusal | null> {
   const header = new Uint8Array(await file.slice(0, QUOTE_ATTACHMENT_SIGNATURE_BYTES).arrayBuffer())
-  const checked = checkQuoteAttachment({ name: file.name, size: file.size, header })
+  // V-P5T4-2: a PDF's last bytes, for the same integrity check Payload runs at upload.
+  const tail = new Uint8Array(
+    await file.slice(Math.max(0, file.size - QUOTE_ATTACHMENT_PDF_TAIL_BYTES)).arrayBuffer(),
+  )
+  const checked = checkQuoteAttachment({ name: file.name, size: file.size, header, tail })
   return checked.ok ? null : checked.problem
 }
 
@@ -674,9 +679,11 @@ export function QuoteForm({
         ? dict.quoteForm.uploadErrorTooLarge
         : attachmentRefusal === 'empty'
           ? dict.quoteForm.uploadErrorEmpty
-          : attachmentRefusal === 'type'
-            ? dict.quoteForm.uploadErrorType
-            : null
+          : attachmentRefusal === 'damaged'
+            ? dict.quoteForm.uploadErrorDamaged
+            : attachmentRefusal === 'type'
+              ? dict.quoteForm.uploadErrorType
+              : null
 
   const handleNextFromStep1 = (): void => {
     const parsed = quoteStep1Schema.safeParse({

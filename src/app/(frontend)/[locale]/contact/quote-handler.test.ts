@@ -8,6 +8,7 @@ import type {
   QuoteAttemptCounts,
   RecentQuoteRequestFields,
 } from '@/lib/cms/client'
+import { QuoteAttachmentRejectedError } from '@/lib/quote/schema'
 
 import {
   acceptQuoteAttachments,
@@ -512,6 +513,23 @@ describe('P5-T4 — attachments in the quote handler (items 2, 3, 4, 9)', () => 
     const result = await handleQuoteSubmission(validInput(), deps, [upload('a.pdf', PDF_BYTES)])
     expect(result).toEqual({ ok: false, formError: 'unavailable' })
     expect(JSON.stringify(result)).not.toContain('EACCES')
+  })
+
+  it('V-P5T4-2: a file the upload refuses during the save gets the attachments message, not "try again"', async () => {
+    const { deps } = depsCapturingFiles({
+      saveRequest: () => Promise.reject(new QuoteAttachmentRejectedError()),
+    })
+    const result = await handleQuoteSubmission(validInput(), deps, [upload('a.pdf', PDF_BYTES)])
+    expect(result).toEqual({ ok: false, formError: 'attachments' })
+  })
+
+  it('V-P5T4-2: a PDF without xref and %%EOF at its end is refused before anything is saved', async () => {
+    const { deps, files } = depsCapturingFiles()
+    const damaged = new TextEncoder().encode('%PDF-1.7\n1 0 obj\n<<>>\nendobj\n')
+    const result = await handleQuoteSubmission(validInput(), deps, [upload('a.pdf', damaged)])
+    expect(result).toEqual({ ok: false, formError: 'attachments' })
+    expect(files).toHaveLength(0)
+    expect(acceptQuoteAttachments([upload('a.pdf', damaged)])).toBeNull()
   })
 
   it('acceptQuoteAttachments mirrors the browser check and caps the count at 3', () => {

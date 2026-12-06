@@ -2,6 +2,7 @@ import {
   checkQuoteAttachment,
   QUOTE_ATTACHMENT_SIGNATURE_BYTES,
   type QuoteAttachmentCheck,
+  quoteAttachmentTail,
 } from '../lib/quote/schema'
 
 /**
@@ -24,6 +25,7 @@ export function checkQuoteAttachmentBuffer(file: {
     name: file.name,
     size: Math.max(file.size, file.data.length),
     header: file.data.subarray(0, QUOTE_ATTACHMENT_SIGNATURE_BYTES),
+    tail: quoteAttachmentTail(file.data),
   })
 }
 
