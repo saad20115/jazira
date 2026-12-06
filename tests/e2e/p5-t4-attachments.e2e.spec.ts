@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
 
 import { type Browser, expect, type Page, test } from '@playwright/test'
 import sharp from 'sharp'
@@ -347,12 +348,37 @@ for (const locale of LOCALES) {
                 { waitUntil: 'networkidle' },
               )
               await expect(staff.getByText(doc.originalName).first()).toBeVisible()
-              const download = await staff.request.get(fileUrl)
+              // A real click in the staff's browser downloads the exact bytes.
+              const [browserDownload] = await Promise.all([
+                staff.waitForEvent('download'),
+                staff.evaluate((url) => {
+                  const link = document.createElement('a')
+                  link.href = url
+                  document.body.append(link)
+                  link.click()
+                  link.remove()
+                }, fileUrl),
+              ])
+              expect(await browserDownload.failure()).toBeNull()
+              expect(
+                Buffer.compare(await readFile(await browserDownload.path()), expected.buffer),
+              ).toBe(0)
+              // The response headers, read through the context's API client. Payload accepts the
+              // cookie without an Origin only with a browser's `Sec-Fetch-Site` (the API client
+              // sends none), so the header a same-origin browser sends is set here, and the
+              // cross-site value is refused.
+              const download = await staff.request.get(fileUrl, {
+                headers: { 'Sec-Fetch-Site': 'same-origin' },
+              })
               expect(download.status()).toBe(200)
               const headers = download.headers()
               expect(headers['content-disposition']).toMatch(/^attachment/)
               expect(headers['x-content-type-options']).toBe('nosniff')
               expect(Buffer.compare(await download.body(), expected.buffer)).toBe(0)
+              const crossSite = await staff.request.get(fileUrl, {
+                headers: { 'Sec-Fetch-Site': 'cross-site' },
+              })
+              expect([401, 403, 404]).toContain(crossSite.status())
             }
 
             // An anonymous visitor gets 401, 403 or 404 and never the file.
