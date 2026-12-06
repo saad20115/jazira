@@ -661,6 +661,10 @@ describe('P5-T4 integration — quote form attachments', { shuffle: false }, () 
         expect(html.indexOf('Floor plan.pdf'), email).toBeLessThan(html.indexOf('مخطط الموقع.png'))
         for (const doc of docs) {
           expect(html, email).toContain(`/admin/collections/quote-attachments/${String(doc.id)}`)
+          // Each file has its download link (the file route under the stored name).
+          expect(html, email).toContain(
+            `/api/quote-attachments/file/${encodeURIComponent(String(doc.filename))}" download`,
+          )
           // The stored name only appears inside the download link, never as the visible name.
           expect(html, email).not.toContain(`>${String(doc.filename)}<`)
         }

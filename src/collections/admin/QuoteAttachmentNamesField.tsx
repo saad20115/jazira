@@ -66,7 +66,8 @@ export async function QuoteAttachmentNamesField({
       depth: 0,
       limit: ids.length,
       pagination: false,
-      select: { originalName: true, url: true },
+      // `url` is computed from `filename` after read, so both must be selected.
+      select: { originalName: true, filename: true, url: true },
       overrideAccess: false,
       // No read access gives an empty list instead of an error on the page.
       disableErrors: true,
