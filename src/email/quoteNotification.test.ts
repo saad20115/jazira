@@ -78,6 +78,32 @@ describe('P5-T1 §4 — sales-inbox notification template (ar + en)', () => {
     expect(email.text).not.toContain('Company:')
   })
 
+  it('P5-T4 item 7: lists the attachment names in both languages, escaped, with the dashboard link and no file content', () => {
+    const email = buildQuoteNotificationEmail(
+      {
+        ...BASE,
+        attachmentNames: ['Floor plan.pdf', 'site <photo>.jpg', 'مخطط.png'],
+      },
+      'http://localhost:3000',
+    )
+    for (const name of ['Floor plan.pdf', 'مخطط.png']) {
+      expect(email.text).toContain(name)
+      expect(email.html).toContain(name)
+    }
+    expect(email.html).toContain('site &lt;photo&gt;.jpg')
+    expect(email.html).not.toContain('site <photo>.jpg')
+    expect(email.text).toContain('Attached files:')
+    expect(email.text).toContain('الملفات المرفقة:')
+    expect(email.text).toContain('Download them from the request in the dashboard.')
+    expect(email.html).toContain('http://localhost:3000/admin/collections/quote-requests/42')
+    // Names only: no file URL and no download path in the message.
+    expect(email.html).not.toContain('/api/quote-attachments')
+    expect(email.text).not.toContain('/api/quote-attachments')
+
+    const none = buildQuoteNotificationEmail({ ...BASE, attachmentNames: [] }, 'http://x.test')
+    expect(none.text).not.toContain('Attached files')
+  })
+
   it('escapeHtml covers the five HTML-significant characters', () => {
     expect(escapeHtml(`<a href="x" title='y'>&</a>`)).toBe(
       '&lt;a href=&quot;x&quot; title=&#39;y&#39;&gt;&amp;&lt;/a&gt;',

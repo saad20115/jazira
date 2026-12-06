@@ -1,5 +1,6 @@
 import type { TaskConfig } from 'payload'
 
+import { quoteAttachmentIdsOf } from '../collections/QuoteRequests'
 import type { QuoteNotificationInput } from '../email/quoteNotification'
 import { sendEmailAndWait } from '../security/emailAdapter'
 import { withQuoteEmailStateLock } from './quoteEmailState'
@@ -44,6 +45,26 @@ export const notifyQuoteRequestTask: TaskConfig<{
           if (!doc) {
             return null
           }
+          // P5-T4 item 7: the e-mail lists the attachments by display name; files are never attached.
+          const attachmentIds = quoteAttachmentIdsOf(doc.attachments)
+          const attachmentNames: string[] = []
+          if (attachmentIds.length > 0) {
+            // z6-allow-override-access: server-side job reading the display names of one request's attachments; nothing is returned to a client
+            const found = await payload.find({
+              collection: 'quote-attachments',
+              where: { id: { in: attachmentIds } },
+              depth: 0,
+              limit: attachmentIds.length,
+              pagination: false,
+              select: { originalName: true },
+              overrideAccess: true,
+            })
+            const nameById = new Map(found.docs.map((file) => [file.id, file.originalName]))
+            for (const attachmentId of attachmentIds) {
+              const name = nameById.get(attachmentId)
+              if (name) attachmentNames.push(name)
+            }
+          }
           const data: QuoteNotificationInput = {
             id: doc.id,
             name: doc.name,
@@ -57,6 +78,7 @@ export const notifyQuoteRequestTask: TaskConfig<{
             servicesNeeded: doc.servicesNeeded,
             message: doc.message,
             locale: doc.locale,
+            attachmentNames,
           }
           return data
         },
