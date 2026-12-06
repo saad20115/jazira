@@ -278,6 +278,10 @@ describe('P2-T10 §15 no English inside Arabic labels; one wording per publishin
     expect(effective('draft')).toBe('مسودة')
     expect(effective('published')).toBe('منشور')
     expect(effective('unpublished')).toBe('غير منشور')
+    // Published with newer unpublished edits: the list (draftHasPublishedVersion) and the edit view
+    // (changed) show the same state, so they must use the same words.
+    expect(effective('draftHasPublishedVersion')).toBe(effective('changed'))
+    expect(effective('changed')).toBe('منشور، وفيه تعديلات لم تُنشر بعد')
     // One spelling of "draft" and one word for "published" in every publishing-state string.
     for (const key of [
       'draft',

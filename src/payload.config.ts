@@ -49,7 +49,8 @@ export const ARABIC_VERSION_STATUS_WORDING = {
   currentDraft: 'المسودة الحالية',
   currentlyPublished: 'منشور حالياً',
   currentPublishedVersion: 'النسخة المنشورة الحالية',
-  draftHasPublishedVersion: 'مسودة (لها نسخة منشورة)',
+  // The services list and the edit view name this one state; both keys must read the same (V-P2T10-1).
+  draftHasPublishedVersion: 'منشور، وفيه تعديلات لم تُنشر بعد',
   previouslyDraft: 'كان مسودة',
   previouslyPublished: 'كان منشوراً',
   saveDraft: 'حفظ المسودة',
