@@ -32,7 +32,6 @@ function validInput(overrides: Record<string, unknown> = {}): Record<string, unk
     projectStage: 'design',
     servicesNeeded: ['hvac', 'fire-fighting'],
     projectLocation: 'makkah',
-    attachmentFileName: '',
     name: 'Test Visitor',
     company: 'Test Company',
     phone: '+966 57 353 4185',

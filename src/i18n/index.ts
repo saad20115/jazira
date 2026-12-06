@@ -30,6 +30,16 @@ export function formatStepCounter(template: string, current: number, total: numb
   return template.replace('{current}', String(current)).replace('{total}', String(total))
 }
 
+/** P5-T4: "Remove {name}" for one attached file's remove button. */
+export function formatAttachmentRemoveLabel(template: string, fileName: string): string {
+  return template.replace('{name}', fileName)
+}
+
+/** P5-T4: "{count} of {max} files attached", announced after each change to the list. */
+export function formatAttachmentCount(template: string, count: number, max: number): string {
+  return template.replace('{count}', String(count)).replace('{max}', String(max))
+}
+
 export function formatServiceEyebrow(template: string, paddedNumber: string): string {
   return template.replace('{number}', paddedNumber)
 }

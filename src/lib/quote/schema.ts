@@ -219,7 +219,6 @@ export const quoteStep1Schema = z.object({
   projectLocation: z.enum(QUOTE_PROJECT_LOCATION_VALUES, {
     error: 'يرجى اختيار موقع المشروع. / Please select a project location.',
   }),
-  attachmentFileName: z.string().trim().max(240).optional().default(''),
 })
 export type QuoteStep1Input = z.infer<typeof quoteStep1Schema>
 
