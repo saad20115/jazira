@@ -399,6 +399,9 @@ export function checkQuoteAttachment(file: {
  */
 const DISPLAY_NAME_INVISIBLE_CHARS =
   /[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g
+/** Half of a surrogate pair with no partner: not a character, dropped. */
+const DISPLAY_NAME_LONE_SURROGATES =
+  /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g
 /** Characters that have a meaning in paths or shells; each becomes `_`. */
 const DISPLAY_NAME_RESERVED_CHARS = /[<>:"|?*]/g
 
@@ -413,6 +416,7 @@ export function sanitizeQuoteAttachmentDisplayName(
 ): string {
   const base = rawName.slice(Math.max(rawName.lastIndexOf('/'), rawName.lastIndexOf('\\')) + 1)
   const cleaned = base
+    .replace(DISPLAY_NAME_LONE_SURROGATES, '')
     .normalize('NFC')
     .replace(DISPLAY_NAME_INVISIBLE_CHARS, '')
     .replace(DISPLAY_NAME_RESERVED_CHARS, '_')
@@ -424,7 +428,12 @@ export function sanitizeQuoteAttachmentDisplayName(
   const extension = keepsExtension ? givenExtension : QUOTE_ATTACHMENT_EXTENSIONS[mimeType][0]
   // Leading dots would make a hidden file name; they go after the extension is split off.
   const rawStem = (keepsExtension ? cleaned.slice(0, dot) : cleaned).replace(/^[.\s]+/, '')
+  // The cap counts UTF-16 units, as the stored field's `maxLength` does; whole code points only.
   const maxStem = QUOTE_ATTACHMENT_DISPLAY_NAME_MAX_LENGTH - extension.length - 1
-  const stem = Array.from(rawStem).slice(0, maxStem).join('').trim() || 'attachment'
-  return `${stem}.${extension}`
+  let stem = ''
+  for (const codePoint of rawStem) {
+    if (stem.length + codePoint.length > maxStem) break
+    stem += codePoint
+  }
+  return `${stem.trim() || 'attachment'}.${extension}`
 }

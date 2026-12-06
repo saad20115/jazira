@@ -145,9 +145,18 @@ describe('P5-T4 item 4 — the display name is sanitised', () => {
     expect(shortened.length).toBe(QUOTE_ATTACHMENT_DISPLAY_NAME_MAX_LENGTH)
     expect(shortened.endsWith('.pdf')).toBe(true)
 
-    // Astral characters are counted whole and never split in half.
+    // The cap counts UTF-16 units (as the stored field's maxLength does), and an astral
+    // character is never split in half.
     const emoji = sanitizeQuoteAttachmentDisplayName(`${'😀'.repeat(200)}.png`, 'image/png')
-    expect(Array.from(emoji).length).toBe(QUOTE_ATTACHMENT_DISPLAY_NAME_MAX_LENGTH)
+    expect(emoji.length).toBeLessThanOrEqual(QUOTE_ATTACHMENT_DISPLAY_NAME_MAX_LENGTH)
+    expect(emoji.length).toBeGreaterThanOrEqual(QUOTE_ATTACHMENT_DISPLAY_NAME_MAX_LENGTH - 1)
+    expect(emoji.endsWith('.png')).toBe(true)
     expect(emoji).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/)
+  })
+
+  it('drops half of a surrogate pair', () => {
+    expect(sanitizeQuoteAttachmentDisplayName('a\uD800b\uDC00c.pdf', 'application/pdf')).toBe(
+      'abc.pdf',
+    )
   })
 })
