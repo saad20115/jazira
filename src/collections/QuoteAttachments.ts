@@ -2,6 +2,7 @@ import {
   type CollectionBeforeOperationHook,
   type CollectionConfig,
   type FieldAccess,
+  Forbidden,
   ValidationError,
 } from 'payload'
 
@@ -47,9 +48,17 @@ type ActiveBeforeOperationArg = Exclude<
  *   PNG within the limits, stored under a server-made name of the matching type (items 2, 4);
  * - the display name is sanitised again here;
  * - an attachment never changes after it is stored: every update is refused.
+ *
+ * Payload runs this hook before the collection's access check. A create or update that does not
+ * override access (every REST, GraphQL and admin request) is refused here with the same 403 the
+ * access rules give (create and update are `() => false`), so an API caller is told "forbidden"
+ * rather than which file rule failed.
  */
 const guardQuoteAttachmentOperation: CollectionBeforeOperationHook = (rawArg) => {
   const { args, operation, req } = rawArg as ActiveBeforeOperationArg
+  if ((operation === 'create' || operation === 'update') && args.overrideAccess !== true) {
+    throw new Forbidden(req.t)
+  }
   if (operation === 'update') {
     refuse('Quote attachments cannot be changed. / لا يمكن تعديل مرفقات طلبات عروض الأسعار.')
   }
