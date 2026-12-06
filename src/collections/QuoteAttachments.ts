@@ -9,6 +9,7 @@ import { isAdmin } from '../access/isAdmin'
 import { isAdminOrEditor } from '../access/isAdminOrEditor'
 import { env } from '../env'
 import {
+  isQuoteAttachmentStoredName,
   QUOTE_ATTACHMENT_DISPLAY_NAME_MAX_LENGTH,
   QUOTE_ATTACHMENT_MIME_TYPES,
   sanitizeQuoteAttachmentDisplayName,
@@ -16,7 +17,6 @@ import {
 import {
   applyQuoteAttachmentDownloadHeaders,
   checkQuoteAttachmentBuffer,
-  isQuoteAttachmentStoredName,
 } from '../security/quoteAttachments'
 import { createSafeUploadFileHandler } from '../security/uploadValidation'
 import { withImmutableCreatedAt } from './_shared/immutableTimestamps'

@@ -3,11 +3,8 @@ import type { Access, Field, UploadField } from 'payload'
 import { describe, expect, it } from 'vitest'
 
 import { env } from '../env'
-import {
-  applyQuoteAttachmentDownloadHeaders,
-  generateQuoteAttachmentStoredName,
-  isQuoteAttachmentStoredName,
-} from '../security/quoteAttachments'
+import { generateQuoteAttachmentStoredName, isQuoteAttachmentStoredName } from '../lib/quote/schema'
+import { applyQuoteAttachmentDownloadHeaders } from '../security/quoteAttachments'
 import { QuoteAttachments } from './QuoteAttachments'
 import { quoteAttachmentIdsOf, QuoteRequests, readOnlyFieldAccess } from './QuoteRequests'
 

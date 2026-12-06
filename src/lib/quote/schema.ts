@@ -342,6 +342,32 @@ export const QUOTE_SUBMISSION_MAX_BODY_BYTES =
 /** The longest original file name kept for display (stem shortened, extension kept). */
 export const QUOTE_ATTACHMENT_DISPLAY_NAME_MAX_LENGTH = 120
 
+/**
+ * Item 4. A stored file name is always made by the server: `quote-`, 128 random bits, and the
+ * canonical extension of the type found in the content. The visitor's own name never reaches the
+ * disk; it is kept only as a sanitised display name. (Web Crypto, available in Node and browsers,
+ * keeps this module dependency-free; only the server calls it.)
+ */
+export const QUOTE_ATTACHMENT_STORED_NAME_PATTERN = /^quote-[0-9a-f]{32}\.(?:pdf|jpg|png)$/
+
+export function generateQuoteAttachmentStoredName(mimeType: QuoteAttachmentMimeType): string {
+  const random = Array.from(globalThis.crypto.getRandomValues(new Uint8Array(16)), (byte) =>
+    byte.toString(16).padStart(2, '0'),
+  ).join('')
+  return `quote-${random}.${QUOTE_ATTACHMENT_EXTENSIONS[mimeType][0]}`
+}
+
+export function isQuoteAttachmentStoredName(
+  name: unknown,
+  mimeType: QuoteAttachmentMimeType,
+): boolean {
+  return (
+    typeof name === 'string' &&
+    QUOTE_ATTACHMENT_STORED_NAME_PATTERN.test(name) &&
+    name.endsWith(`.${QUOTE_ATTACHMENT_EXTENSIONS[mimeType][0]}`)
+  )
+}
+
 function startsWithBytes(header: Uint8Array, signature: readonly number[]): boolean {
   return (
     header.length >= signature.length && signature.every((byte, index) => header[index] === byte)

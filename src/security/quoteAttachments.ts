@@ -1,11 +1,7 @@
-import crypto from 'crypto'
-
 import {
   checkQuoteAttachment,
-  QUOTE_ATTACHMENT_EXTENSIONS,
   QUOTE_ATTACHMENT_SIGNATURE_BYTES,
   type QuoteAttachmentCheck,
-  type QuoteAttachmentMimeType,
 } from '../lib/quote/schema'
 
 /**
@@ -14,27 +10,6 @@ import {
  * No Payload import here: the collection (`src/collections/QuoteAttachments.ts`) turns a refusal
  * into a `ValidationError`, and the quote handler turns it into the generic form message.
  */
-
-/**
- * A stored file name is always server-made: `quote-` + 128 random bits + the canonical extension
- * of the type found in the content. The visitor's own name is never used on disk (item 4).
- */
-export const QUOTE_ATTACHMENT_STORED_NAME_PATTERN = /^quote-[0-9a-f]{32}\.(?:pdf|jpg|png)$/
-
-export function generateQuoteAttachmentStoredName(mimeType: QuoteAttachmentMimeType): string {
-  return `quote-${crypto.randomBytes(16).toString('hex')}.${QUOTE_ATTACHMENT_EXTENSIONS[mimeType][0]}`
-}
-
-export function isQuoteAttachmentStoredName(
-  name: unknown,
-  mimeType: QuoteAttachmentMimeType,
-): boolean {
-  return (
-    typeof name === 'string' &&
-    QUOTE_ATTACHMENT_STORED_NAME_PATTERN.test(name) &&
-    name.endsWith(`.${QUOTE_ATTACHMENT_EXTENSIONS[mimeType][0]}`)
-  )
-}
 
 /**
  * The same check as the browser form, on the bytes the server holds. `size` is the larger of the

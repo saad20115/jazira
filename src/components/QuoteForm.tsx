@@ -40,7 +40,7 @@ import {
 import styles from './QuoteForm.module.css'
 
 /** Generic, form-level failure codes from the server (P5-T1 §3: no internal details). */
-export type QuoteFormErrorCode = 'invalid' | 'rateLimited' | 'unavailable'
+export type QuoteFormErrorCode = 'invalid' | 'rateLimited' | 'unavailable' | 'attachments'
 
 export interface QuoteFormSubmitResult {
   ok: boolean
