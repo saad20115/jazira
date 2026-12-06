@@ -87,6 +87,7 @@ describe('QuoteRequests collection configuration & validators (P2-T6)', () => {
       'message',
       // P5-T4 item 1: the files sent with the form (read-only upload relation, max 3).
       'attachments',
+      'attachmentNames',
       'locale',
       'sourcePage',
       'consent',

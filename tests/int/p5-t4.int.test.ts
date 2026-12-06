@@ -2,7 +2,8 @@ import fs from 'fs/promises'
 import os from 'os'
 import path from 'path'
 import { sql } from '@payloadcms/db-postgres'
-import { getPayload, type Payload } from 'payload'
+import { createLocalReq, getPayload, type Payload } from 'payload'
+import { renderToStaticMarkup } from 'react-dom/server'
 import sharp from 'sharp'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -615,6 +616,58 @@ describe('P5-T4 integration — quote form attachments', { shuffle: false }, () 
         data: { quoteRetentionDeleteEnabled: false },
         overrideAccess: true,
       })
+    })
+  })
+
+  describe('V-P5T4-3 — the request edit view names its attachments', () => {
+    it('admin and editor see the original names, in order, linked to each attachment; anonymous sees none', async () => {
+      const { QuoteAttachmentNamesField } =
+        await import('../../src/collections/admin/QuoteAttachmentNamesField')
+      const sent = await submit([
+        { name: 'Floor plan.pdf', data: pdfBytes },
+        { name: 'مخطط الموقع.png', data: pngBytes },
+      ])
+      expect(sent.status).toBe(200)
+      const { request, docs } = await attachmentsOf(sent.email)
+
+      const render = async (email: string | null, language: 'ar' | 'en') => {
+        const user = email
+          ? (
+              await payload.find({
+                collection: 'users',
+                where: { email: { equals: email } },
+                overrideAccess: true,
+              })
+            ).docs[0]
+          : undefined
+        const req = await createLocalReq(
+          user ? { user: { ...user, collection: 'users' } } : {},
+          payload,
+        )
+        const element = await QuoteAttachmentNamesField({
+          data: request,
+          i18n: { language },
+          req,
+        } as unknown as Parameters<typeof QuoteAttachmentNamesField>[0])
+        return renderToStaticMarkup(element)
+      }
+
+      for (const [email, language] of [
+        ['admin-p5t4@aljazira.co', 'en'],
+        ['editor-p5t4@aljazira.co', 'ar'],
+      ] as const) {
+        const html = await render(email, language)
+        expect(html.indexOf('Floor plan.pdf'), email).toBeGreaterThanOrEqual(0)
+        expect(html.indexOf('Floor plan.pdf'), email).toBeLessThan(html.indexOf('مخطط الموقع.png'))
+        for (const doc of docs) {
+          expect(html, email).toContain(`/admin/collections/quote-attachments/${String(doc.id)}`)
+          // The stored name only appears inside the download link, never as the visible name.
+          expect(html, email).not.toContain(`>${String(doc.filename)}<`)
+        }
+      }
+      const anonymous = await render(null, 'en')
+      expect(anonymous).not.toContain('Floor plan.pdf')
+      expect(anonymous).not.toContain('<li')
     })
   })
 

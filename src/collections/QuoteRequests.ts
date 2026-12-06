@@ -622,6 +622,23 @@ export const QuoteRequests: CollectionConfig = withImmutableCreatedAt({
         },
       },
     },
+    // V-P5T4-3: the upload field above shows the random stored names; this read-only list shows
+    // the same files, in the same order, by their sanitised original names. A UI field stores
+    // nothing.
+    {
+      name: 'attachmentNames',
+      type: 'ui',
+      label: {
+        ar: 'أسماء الملفات المرفقة',
+        en: 'Attached file names',
+      },
+      admin: {
+        disableListColumn: true,
+        components: {
+          Field: '/collections/admin/QuoteAttachmentNamesField#QuoteAttachmentNamesField',
+        },
+      },
+    },
     {
       name: 'locale',
       type: 'select',
