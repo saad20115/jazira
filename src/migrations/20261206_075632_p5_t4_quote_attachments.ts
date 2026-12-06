@@ -38,14 +38,16 @@ export async function up({ db }: MigrateUpArgs): Promise<void> {
   CREATE INDEX "payload_locked_documents_rels_quote_attachments_id_idx" ON "payload_locked_documents_rels" USING btree ("quote_attachments_id");`)
 }
 
+// The generated down() dropped `quote_attachments` CASCADE before the locked-documents foreign key,
+// so CASCADE had already removed the key and the explicit DROP CONSTRAINT failed. The key and its
+// index go first now (the P5-T1 migration had the same order problem).
 export async function down({ db }: MigrateDownArgs): Promise<void> {
   await db.execute(sql`
-   ALTER TABLE "quote_requests_rels" DISABLE ROW LEVEL SECURITY;
+   ALTER TABLE "payload_locked_documents_rels" DROP CONSTRAINT "payload_locked_documents_rels_quote_attachments_fk";
+  DROP INDEX "payload_locked_documents_rels_quote_attachments_id_idx";
+  ALTER TABLE "payload_locked_documents_rels" DROP COLUMN "quote_attachments_id";
+  ALTER TABLE "quote_requests_rels" DISABLE ROW LEVEL SECURITY;
   ALTER TABLE "quote_attachments" DISABLE ROW LEVEL SECURITY;
   DROP TABLE "quote_requests_rels" CASCADE;
-  DROP TABLE "quote_attachments" CASCADE;
-  ALTER TABLE "payload_locked_documents_rels" DROP CONSTRAINT "payload_locked_documents_rels_quote_attachments_fk";
-  
-  DROP INDEX "payload_locked_documents_rels_quote_attachments_id_idx";
-  ALTER TABLE "payload_locked_documents_rels" DROP COLUMN "quote_attachments_id";`)
+  DROP TABLE "quote_attachments" CASCADE;`)
 }
