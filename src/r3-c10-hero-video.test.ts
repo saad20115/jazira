@@ -10,7 +10,7 @@ import { getDictionary } from '@/i18n'
  * its metadata up front, shows the hero image as its poster when one is given, and comes with a
  * visible pause/play button labelled from the dictionaries. The button sits outside the
  * `aria-hidden` media layer so assistive technology can reach it. Playback starts from JavaScript
- * only when reduced motion is off (checked in the browser by `tests/e2e/r3-frontend-fixes`).
+ * only when reduced motion is off (checked in the browser by `tests/e2e/r3-c10-hero-video.e2e.spec.ts`).
  */
 function render(locale: 'ar' | 'en', poster?: string): string {
   return renderToStaticMarkup(

@@ -13,7 +13,12 @@ function resolveBaseURL(): string {
   return (process.env.SERVER_URL ?? 'http://localhost:3000').replace(/\/+$/, '')
 }
 
-const FONT_PRELOAD_MANIFEST = path.resolve(process.cwd(), '.next', 'aljazira-font-preloads.json')
+const FONT_PRELOAD_MANIFEST = path.resolve(
+  process.cwd(),
+  '.next',
+  'static',
+  'aljazira-font-preloads.json',
+)
 
 async function newVisitorContext(
   browser: Browser,

@@ -39,7 +39,7 @@ export function createLocaleFontPreloader(
 
 /**
  * Locale-specific `.woff2` font preload URLs for the active locale (`R-11`, `R-3`), from the list
- * `next build` wrote to `.next/aljazira-font-preloads.json` (`src/styles/font-preload-manifest.ts`).
+ * `next build` wrote to `.next/static/aljazira-font-preloads.json` (`src/styles/font-preload-manifest.ts`).
  * Rendered by `LocaleRootLayout` after the `<head>` stylesheets so render-blocking CSS is fetched
  * first while the active locale font preloads in parallel.
  */

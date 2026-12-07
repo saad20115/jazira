@@ -3,10 +3,7 @@ import type { NextConfig } from 'next'
 import path from 'path'
 import { fileURLToPath } from 'url'
 
-import {
-  FONT_PRELOAD_MANIFEST_FILE,
-  writeFontPreloadManifest,
-} from './src/styles/font-preload-manifest'
+import { writeFontPreloadManifest } from './src/styles/font-preload-manifest'
 
 const __filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(__filename)
@@ -53,11 +50,8 @@ const nextConfig: NextConfig = {
     '*': ['./media/**', './videos/**', './quote-attachments/**', './storage/**'],
   },
   // Audit C-05: the per-locale font preload list is written once per build, after the CSS is
-  // emitted, and read by the layout at run time (`src/styles/font-preload.ts`). The standalone
-  // output carries the file next to the other build files.
-  outputFileTracingIncludes: {
-    '*': [`./.next/${FONT_PRELOAD_MANIFEST_FILE}`],
-  },
+  // emitted, into `.next/static/` (copied with the static files in a standalone deploy) and read by
+  // the layout at run time (`src/styles/font-preload.ts`).
   compiler: {
     runAfterProductionCompile: ({ distDir }) => {
       writeFontPreloadManifest(distDir)

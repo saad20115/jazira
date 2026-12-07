@@ -58,7 +58,9 @@ describe('R-3 C-05 — font preloads come from a build-time list', () => {
       ar: ['/_next/static/media/kufi-ar.s.woff2'],
       en: ['/_next/static/media/poppins-400.s.woff2', '/_next/static/media/poppins-700.s.woff2'],
     })
-    expect(fs.existsSync(path.join(distDir, FONT_PRELOAD_MANIFEST_FILE))).toBe(true)
+    // Inside `static/`, which every standalone deploy copies next to `server.js`.
+    expect(fs.existsSync(path.join(distDir, 'static', FONT_PRELOAD_MANIFEST_FILE))).toBe(true)
+    expect(fs.existsSync(path.join(distDir, FONT_PRELOAD_MANIFEST_FILE))).toBe(false)
     expect(readFontPreloadManifest(distDir)).toEqual(written)
   })
 

@@ -6,8 +6,8 @@ import path from 'node:path'
  *
  * `next.config.ts` runs `writeFontPreloadManifest()` from `compiler.runAfterProductionCompile`, once
  * per `next build`, after the CSS is emitted. It reads the built `@font-face` rules and writes the
- * per-locale `.woff2` list to `<distDir>/aljazira-font-preloads.json`. The render path only reads that
- * file (`src/styles/font-preload.ts`), once per process. An empty list for either locale fails the
+ * per-locale `.woff2` list to `<distDir>/static/aljazira-font-preloads.json`. The render path only reads
+ * that file (`src/styles/font-preload.ts`), once per process. An empty list for either locale fails the
  * build, because a silent empty list would bring back the Arabic layout shift (P3-T1 `R-3`).
  *
  * This module has no `server-only` import because `next.config.ts` loads it outside React.
@@ -18,6 +18,16 @@ export interface LocaleFontPreloadMap {
 }
 
 export const FONT_PRELOAD_MANIFEST_FILE = 'aljazira-font-preloads.json'
+
+/**
+ * Where the list lives: `<distDir>/static/`. `output: 'standalone'` does not trace files written after
+ * compile (Turbopack ignores `outputFileTracingIncludes`), but every standalone deploy must copy
+ * `.next/static` next to `server.js` anyway (Next docs, "output"), so the list travels with it. The
+ * file is public under `/_next/static/`; it only names font files the public CSS already names.
+ */
+export function fontPreloadManifestPath(distDir: string): string {
+  return path.join(distDir, 'static', FONT_PRELOAD_MANIFEST_FILE)
+}
 
 const FONT_HREF_PATTERN = /^\/_next\/static\/media\/[^/?#]+\.woff2$/
 
@@ -85,7 +95,7 @@ export function collectLocaleFontPreloads(chunksDir: string): LocaleFontPreloadM
 }
 
 /**
- * Build step: writes `<distDir>/aljazira-font-preloads.json` from `<distDir>/static/chunks/*.css`.
+ * Build step: writes `<distDir>/static/aljazira-font-preloads.json` from `<distDir>/static/chunks/*.css`.
  * Throws (and so fails `next build`) when either locale would have no font to preload.
  */
 export function writeFontPreloadManifest(distDir: string): LocaleFontPreloadMap {
@@ -97,10 +107,7 @@ export function writeFontPreloadManifest(distDir: string): LocaleFontPreloadMap 
       `font preloads (audit C-05): the built CSS in ${chunksDir} gives no font to preload for ${emptyLocales.join(' and ')}; refusing to build without the font preloads (P3-T1 R-3).`,
     )
   }
-  fs.writeFileSync(
-    path.join(distDir, FONT_PRELOAD_MANIFEST_FILE),
-    `${JSON.stringify(map, null, 2)}\n`,
-  )
+  fs.writeFileSync(fontPreloadManifestPath(distDir), `${JSON.stringify(map, null, 2)}\n`)
   return map
 }
 
@@ -113,9 +120,7 @@ function isFontHrefList(value: unknown): value is string[] {
 
 /** Reads and checks the list written by `writeFontPreloadManifest`. Throws when it is missing or malformed. */
 export function readFontPreloadManifest(distDir: string): LocaleFontPreloadMap {
-  const parsed: unknown = JSON.parse(
-    fs.readFileSync(path.join(distDir, FONT_PRELOAD_MANIFEST_FILE), 'utf8'),
-  )
+  const parsed: unknown = JSON.parse(fs.readFileSync(fontPreloadManifestPath(distDir), 'utf8'))
   if (typeof parsed !== 'object' || parsed === null) {
     throw new Error(`font preloads: ${FONT_PRELOAD_MANIFEST_FILE} is not an object`)
   }
