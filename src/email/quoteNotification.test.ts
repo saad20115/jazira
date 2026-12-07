@@ -97,7 +97,7 @@ describe('P5-T1 §4 — sales-inbox notification template (ar + en)', () => {
     expect(email.text).toContain('Attached files:')
     expect(email.text).toContain('الملفات المرفقة:')
     expect(email.text).toContain('Download them from the request in the dashboard.')
-    expect(email.html).toContain('http://localhost:3000/admin/collections/quote-requests/42')
+    expect(email.html).toContain('http://localhost:3000/admin-open/quote-requests/42')
     // Names only: no file URL and no download path in the message.
     expect(email.html).not.toContain('/api/quote-attachments')
     expect(email.text).not.toContain('/api/quote-attachments')

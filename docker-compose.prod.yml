@@ -1,0 +1,123 @@
+# Production stack (P6-T1, launch 2026-12-07). Runs beside Odoo: the site is reachable only on
+# 127.0.0.1:3000 (host Nginx terminates TLS), the DB is on an internal network and never published.
+# Secrets come from `.env.prod` on the server (never committed).
+#   docker compose -f docker-compose.prod.yml --env-file .env.prod up -d db
+#   docker compose -f docker-compose.prod.yml --env-file .env.prod run --rm migrate
+#   docker compose -f docker-compose.prod.yml --env-file .env.prod up -d web
+name: aljazira-prod
+
+x-hardening: &hardening
+  security_opt:
+    - no-new-privileges:true
+  restart: unless-stopped
+
+services:
+  db:
+    <<: *hardening
+    image: postgres:18.6@sha256:5486e8fb206952552c7e2eaf2e36e4c7be3cd36b2b396eb41de618aa5664a781
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?required}
+      POSTGRES_DB: ${APP_DB_NAME:?required}
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --auth-local=scram-sha-256
+      APP_DB_USER: ${APP_DB_USER:?required}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?required}
+      APP_DB_NAME: ${APP_DB_NAME:?required}
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./docker/postgres/init-prod-db.sh:/docker-entrypoint-initdb.d/01-init-prod-db.sh:ro
+    networks: [internal]
+    mem_limit: 512m
+    cpus: 1.0
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -h 127.0.0.1']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  web:
+    <<: *hardening
+    image: aljazira-web:${WEB_TAG:?required}
+    env_file: .env.prod
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${APP_DB_USER}:${APP_DB_PASSWORD}@db:5432/${APP_DB_NAME}
+      PAYLOAD_JOBS_AUTORUN: 'false'
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - '127.0.0.1:3000:3000'
+    volumes:
+      - media:/data/media
+      - videos:/data/videos
+      - attachments:/data/quote-attachments
+      - uploadtmp:/data/upload-tmp
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+      - /app/.next/cache:size=256m,uid=1000,gid=1000
+    cap_drop: [ALL]
+    networks: [internal, edge]
+    mem_limit: 1g
+    cpus: 1.5
+
+  # R-5 §2: jobs (quote e-mails, scheduled publish) run inside a request, once a minute.
+  jobs-cron:
+    <<: *hardening
+    image: aljazira-web:${WEB_TAG:?required}
+    environment:
+      JOBS_CRON_SECRET: ${JOBS_CRON_SECRET:?required}
+    entrypoint: ['node', '-e']
+    command:
+      - |
+        const run = () => fetch('http://web:3000/api/payload-jobs/run', { headers: { authorization: 'Bearer ' + process.env.JOBS_CRON_SECRET } })
+          .then((r) => { if (!r.ok) console.error('jobs run HTTP', r.status) })
+          .catch((e) => console.error('jobs run failed', e.message))
+        setInterval(run, 60000)
+        run()
+    depends_on:
+      web:
+        condition: service_healthy
+    read_only: true
+    cap_drop: [ALL]
+    networks: [internal]
+    mem_limit: 64m
+    healthcheck:
+      disable: true
+
+  # One-off: `run --rm migrate` before starting a new web image.
+  migrate:
+    image: aljazira-web-build:${WEB_TAG:?required}
+    profiles: [tools]
+    env_file: .env.prod
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${APP_DB_USER}:${APP_DB_PASSWORD}@db:5432/${APP_DB_NAME}
+      PAYLOAD_JOBS_AUTORUN: 'false'
+      MEDIA_DIR: /data/media
+      VIDEOS_DIR: /data/videos
+      QUOTE_ATTACHMENTS_DIR: /data/quote-attachments
+      UPLOAD_TMP_DIR: /data/upload-tmp
+    volumes:
+      - media:/data/media
+      - videos:/data/videos
+      - attachments:/data/quote-attachments
+      - uploadtmp:/data/upload-tmp
+    command: ['corepack', 'pnpm', 'payload', 'migrate']
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [internal]
+
+networks:
+  internal:
+    internal: true
+  edge: {}
+
+volumes:
+  pgdata:
+  media:
+  videos:
+  attachments:
+  uploadtmp:

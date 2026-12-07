@@ -109,7 +109,7 @@ export const QuoteAttachments: CollectionConfig = withImmutableCreatedAt({
     defaultColumns: ['originalName', 'mimeType', 'filesize', 'createdAt'],
     group: { ar: 'المبيعات', en: 'Sales' },
     description: {
-      ar: 'ملفات أرسلها الزوار مع طلبات عروض الأسعار (PDF أو JPG أو PNG). للتنزيل فقط؛ تُحذف مع الطلب.',
+      ar: 'مستندات وصور أرسلها الزوار مع طلبات عروض الأسعار. للتنزيل فقط؛ تُحذف مع الطلب.',
       en: 'Files visitors sent with quote requests (PDF, JPG or PNG). Download only; deleted with their request.',
     },
   },
@@ -135,6 +135,13 @@ export const QuoteAttachments: CollectionConfig = withImmutableCreatedAt({
     handlers: [createSafeUploadFileHandler(env.QUOTE_ATTACHMENTS_DIR)],
   },
   fields: [
+    // Payload's base upload field `mimeType` is a list column; this entry only adds the Arabic
+    // label (Payload merges it into its base field), as in `Media` and `Videos`.
+    {
+      name: 'mimeType',
+      type: 'text',
+      label: { ar: 'نوع الملف', en: 'MIME Type' },
+    },
     {
       name: 'originalName',
       type: 'text',

@@ -47,7 +47,7 @@ export const ContactPage: GlobalConfig = withPublishableGlobal({
         name: 'getInTouch',
         label: {
           // P5-T5 item 9: the switch hides the intro and channel cards; the quote form always shows.
-          ar: 'قسم تواصل معنا (Get in Touch)',
+          ar: 'قسم تواصل معنا (المقدمة وبطاقات التواصل)',
           en: 'Get in Touch Section',
         },
       }),

@@ -24,9 +24,15 @@ async function headerRules(): Promise<HeaderRule[]> {
 describe('P3-T5 security H3b: the KTX2 worker URL alone has its own CSP', () => {
   it('sends exactly the H3b policy and CORP same-origin on /systems/<release>/basis/ktx2-worker.js', async () => {
     const rules = await headerRules()
-    const worker = rules.filter((rule) =>
+    const cspRules = rules.filter((rule) =>
       rule.headers.some((h) => h.key === 'Content-Security-Policy'),
     )
+    // Uploaded media/video files carry their own sandbox CSP (R-1); no other CSP rule may exist,
+    // and none of those reaches /systems/.
+    expect(
+      cspRules.filter((rule) => !rule.source.startsWith('/systems/')).map((rule) => rule.source),
+    ).toEqual(['/api/:collection(media|videos)/file/:path*'])
+    const worker = cspRules.filter((rule) => rule.source.startsWith('/systems/'))
     expect(worker).toHaveLength(1)
     expect(worker[0]?.source).toBe('/systems/:release/basis/ktx2-worker.js')
     expect(worker[0]?.headers).toEqual([

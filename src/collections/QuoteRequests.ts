@@ -650,7 +650,7 @@ export const QuoteRequests: CollectionConfig = withImmutableCreatedAt({
       admin: {
         readOnly: true,
         description: {
-          ar: 'ملفات PDF أو JPG أو PNG أرسلها الزائر (حتى 3). للتنزيل فقط؛ تُحذف مع الطلب.',
+          ar: 'مستندات وصور أرسلها الزائر (حتى 3). للتنزيل فقط؛ تُحذف مع الطلب.',
           en: 'PDF, JPG or PNG files the visitor sent (up to 3). Download only; deleted with the request.',
         },
       },
