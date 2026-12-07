@@ -24,6 +24,7 @@ import {
   resolvePublicDraftContext,
   withCmsCache,
 } from './client'
+import { UPLOAD_COLLECTION_TAGS } from './tags'
 
 type GlobalSlug = keyof Config['globals']
 
@@ -58,7 +59,13 @@ async function getCachedOrDraftGlobal<TSlug extends GlobalSlug>(
   }
 
   const tags = Array.from(
-    new Set([...buildGlobalTags(slug), `global:${slug}:${locale}`, ...extraTags]),
+    new Set([
+      ...buildGlobalTags(slug),
+      `global:${slug}:${locale}`,
+      // Audit D-03: every global is read at depth 2 with its uploads populated.
+      ...UPLOAD_COLLECTION_TAGS,
+      ...extraTags,
+    ]),
   )
   const cachedGetter = withCmsCache(
     () => fetchGlobalDirect(slug, locale, depth, PUBLISHED_DRAFT_CONTEXT),
@@ -120,7 +127,13 @@ export const getServicesPage = cache(async function getServicesPage(
 export const getAboutPage = cache(async function getAboutPage(
   locale: SupportedLocale,
 ): Promise<AboutPage> {
-  return getCachedOrDraftGlobal('about-page', locale, ['collection:team'], 2)
+  return getCachedOrDraftGlobal(
+    'about-page',
+    locale,
+    // Audit D-03: `story.badgeStat` is a stat relation.
+    ['collection:team', 'collection:stats'],
+    2,
+  )
 })
 
 export const getProjectsPage = cache(async function getProjectsPage(

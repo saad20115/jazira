@@ -16,6 +16,7 @@ import {
   resolvePublicDraftContext,
   withCmsCache,
 } from './client'
+import { MEDIA_COLLECTION_TAG, UPLOAD_COLLECTION_TAGS } from './tags'
 
 export interface GetServicesOptions {
   tier?: Service['tier']
@@ -80,7 +81,11 @@ export const getServices = cache(async function getServices(
     return queryServicesDirect(locale, options, draftContext)
   }
 
-  const tags = [...buildCollectionTags('services'), `collection:services:${locale}`]
+  const tags = [
+    ...buildCollectionTags('services'),
+    `collection:services:${locale}`,
+    ...UPLOAD_COLLECTION_TAGS,
+  ]
   const keyParts = [
     'cms-services',
     locale,
@@ -133,6 +138,7 @@ export const getServiceBySlug = cache(async function getServiceBySlug(
   const tags = [
     ...buildCollectionTags('services', [normalizedSlug]),
     `collection:services:${locale}`,
+    ...UPLOAD_COLLECTION_TAGS,
   ]
   const cachedGetter = withCmsCache(
     () => queryServiceBySlugDirect(locale, normalizedSlug, PUBLISHED_DRAFT_CONTEXT),
@@ -217,7 +223,11 @@ export const getProjects = cache(async function getProjects(
     return queryProjectsDirect(locale, options, draftContext)
   }
 
-  const tags = [...buildCollectionTags('projects'), `collection:projects:${locale}`]
+  const tags = [
+    ...buildCollectionTags('projects'),
+    `collection:projects:${locale}`,
+    ...UPLOAD_COLLECTION_TAGS,
+  ]
   const keyParts = [
     'cms-projects',
     locale,
@@ -274,6 +284,7 @@ export const getProjectBySlug = cache(async function getProjectBySlug(
   const tags = [
     ...buildCollectionTags('projects', [normalizedSlug]),
     `collection:projects:${locale}`,
+    ...UPLOAD_COLLECTION_TAGS,
   ]
   const cachedGetter = withCmsCache(
     () => queryProjectBySlugDirect(locale, normalizedSlug, PUBLISHED_DRAFT_CONTEXT),
@@ -416,7 +427,11 @@ export const getRelatedProjects = cache(async function getRelatedProjects(
     return queryRelatedProjectsDirect(locale, category, normalizedSlug, limit, draftContext)
   }
 
-  const tags = [...buildCollectionTags('projects'), `collection:projects:${locale}`]
+  const tags = [
+    ...buildCollectionTags('projects'),
+    `collection:projects:${locale}`,
+    ...UPLOAD_COLLECTION_TAGS,
+  ]
   const keyParts = ['cms-related-projects', locale, category, normalizedSlug, String(limit)]
   const cachedGetter = withCmsCache(
     () =>
@@ -489,7 +504,11 @@ export const getBrands = cache(async function getBrands(
     return fetchDirect(draftContext)
   }
 
-  const tags = [...buildCollectionTags('brands'), `collection:brands:${locale}`]
+  const tags = [
+    ...buildCollectionTags('brands'),
+    `collection:brands:${locale}`,
+    MEDIA_COLLECTION_TAG,
+  ]
   const cachedGetter = withCmsCache(
     () => fetchDirect(PUBLISHED_DRAFT_CONTEXT),
     ['cms-brands', locale, options.marqueeOnly ? 'marquee' : 'all'],
@@ -525,6 +544,7 @@ export const getMaterials = cache(async function getMaterials(
     ...buildCollectionTags('materials'),
     `collection:materials:${locale}`,
     'collection:brands',
+    MEDIA_COLLECTION_TAG,
   ]
   const cachedGetter = withCmsCache(
     () => fetchDirect(PUBLISHED_DRAFT_CONTEXT),
@@ -603,7 +623,7 @@ export const getTeamMembers = cache(async function getTeamMembers(
     return fetchDirect(draftContext, Boolean(options.includeInactive))
   }
 
-  const tags = [...buildCollectionTags('team'), `collection:team:${locale}`]
+  const tags = [...buildCollectionTags('team'), `collection:team:${locale}`, MEDIA_COLLECTION_TAG]
   const cachedGetter = withCmsCache(
     () => fetchDirect(PUBLISHED_DRAFT_CONTEXT, Boolean(options.includeInactive)),
     ['cms-team', locale, options.tier ?? 'all', options.includeInactive ? 'all' : 'active'],

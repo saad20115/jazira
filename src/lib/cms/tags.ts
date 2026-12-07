@@ -40,3 +40,16 @@ export function buildGlobalTags(globalSlug: string): string[] {
   }
   return Array.from(tags)
 }
+
+/**
+ * Audit D-03: tags of the upload collections. A media or video edit purges `collection:media` /
+ * `collection:videos` (`src/hooks/revalidate.ts`), so every cached read that returns documents
+ * with populated uploads (images, their alt text and captions, rich-text uploads, videos) carries
+ * these tags and is refreshed with them.
+ */
+export const MEDIA_COLLECTION_TAG = 'collection:media'
+export const VIDEOS_COLLECTION_TAG = 'collection:videos'
+export const UPLOAD_COLLECTION_TAGS: readonly string[] = [
+  MEDIA_COLLECTION_TAG,
+  VIDEOS_COLLECTION_TAG,
+]
