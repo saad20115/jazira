@@ -4,16 +4,23 @@ import crypto from 'node:crypto'
 
 import { getDictionary, isSupportedLocale, type SupportedLocale } from '@/i18n'
 import type {
+  PublicQuoteAttachmentData,
   PublicQuoteRequestData,
   QuoteAttemptCounts,
   RecentQuoteRequestFields,
 } from '@/lib/cms/client'
 import {
+  checkQuoteAttachment,
+  QUOTE_ATTACHMENT_MAX_FILES,
+  QUOTE_ATTACHMENT_SIGNATURE_BYTES,
   QUOTE_MIN_FILL_TIME_MS,
   QUOTE_START_TOKEN_MAX_AGE_MS,
+  QuoteAttachmentRejectedError,
+  quoteAttachmentTail,
   type QuoteFieldErrorKey,
   type QuoteSubmissionPayload,
   quoteSubmissionSchema,
+  sanitizeQuoteAttachmentDisplayName,
 } from '@/lib/quote/schema'
 
 /**
@@ -38,7 +45,12 @@ export { QUOTE_MIN_FILL_TIME_MS, QUOTE_START_TOKEN_MAX_AGE_MS }
  */
 export const QUOTE_DUPLICATE_WINDOW_MS = 10 * 60 * 1000
 
-export type QuoteFormErrorCode = 'invalid' | 'rateLimited' | 'unavailable'
+/**
+ * `attachments` (P5-T4 item 3): a file was refused (a 4th file, over 10 MB, empty, or not a real
+ * PDF, JPEG or PNG). The visitor sees one generic message naming the limits, never which check
+ * failed.
+ */
+export type QuoteFormErrorCode = 'invalid' | 'rateLimited' | 'unavailable' | 'attachments'
 
 export type QuoteSubmissionResult =
   | { ok: true }
@@ -52,7 +64,11 @@ export interface QuoteHandlerDeps {
   signingKey: string
   turnstileEnabled: boolean
   recordAttempt: (ipHash: string, nowMs: number) => Promise<QuoteAttemptCounts>
-  saveRequest: (data: PublicQuoteRequestData) => Promise<{ id: number }>
+  /** Saves the request and its checked attachments together, or nothing (P5-T4 item 3). */
+  saveRequest: (
+    data: PublicQuoteRequestData,
+    attachments: readonly PublicQuoteAttachmentData[],
+  ) => Promise<{ id: number }>
   verifyTurnstile: (token: string) => Promise<boolean>
   /** Requests saved since `sinceMs` from this IP hash with this email (P5-T5 item 2). */
   findRecentRequests: (
@@ -144,21 +160,49 @@ function serviceTitleFor(data: QuoteSubmissionPayload): string {
     .slice(0, 200)
 }
 
+/** P5-T4: one file as it arrived with the submission, before any check. */
+export interface QuoteAttachmentUpload {
+  name: string
+  size: number
+  data: Uint8Array
+}
+
 /**
- * Order matters:
- * 1. every attempt is counted first, valid or not, so invalid floods are limited too;
- * 2. the payload is parsed with the shared schema (unknown keys stripped, every string bounded);
- * 3. a filled honeypot gets a generic success and nothing is saved;
- * 4. the signed start token enforces the minimum fill time;
- * 5. Turnstile is checked only when switched on;
- * 6. a request identical to one saved from the same IP hash within the duplicate window gets a
- *    generic success and is not saved again (P5-T5 item 2);
- * 7. the request is saved, and the visitor sees success as soon as the save succeeds.
+ * P5-T4 items 2, 3 and 4: every file against the owner limits, on the server. The count, then
+ * each file's size and content (magic bytes, with an extension of the same type). Returns the
+ * files ready to store, with sanitised display names, or null when any file is refused: one bad
+ * file refuses the whole request, so nothing is stored half-way.
  */
-export async function handleQuoteSubmission(
-  rawInput: unknown,
-  deps: QuoteHandlerDeps,
-): Promise<QuoteSubmissionResult> {
+export function acceptQuoteAttachments(
+  uploads: readonly QuoteAttachmentUpload[],
+): PublicQuoteAttachmentData[] | null {
+  if (uploads.length > QUOTE_ATTACHMENT_MAX_FILES) return null
+  const accepted: PublicQuoteAttachmentData[] = []
+  for (const upload of uploads) {
+    const checked = checkQuoteAttachment({
+      name: upload.name,
+      size: Math.max(upload.size, upload.data.byteLength),
+      header: upload.data.subarray(0, QUOTE_ATTACHMENT_SIGNATURE_BYTES),
+      tail: quoteAttachmentTail(upload.data),
+    })
+    if (!checked.ok) return null
+    accepted.push({
+      originalName: sanitizeQuoteAttachmentDisplayName(upload.name, checked.mimeType),
+      mimeType: checked.mimeType,
+      data: Buffer.from(upload.data.buffer, upload.data.byteOffset, upload.data.byteLength),
+    })
+  }
+  return accepted
+}
+
+/**
+ * Step 1 on its own: counts this attempt and says whether the IP hash is over the limit. The
+ * multipart route calls it before it reads the request body, so a flood is refused without
+ * reading its files.
+ */
+export async function checkQuoteRateLimit(
+  deps: Pick<QuoteHandlerDeps, 'recordAttempt' | 'ipHash' | 'nowMs'>,
+): Promise<QuoteSubmissionResult | null> {
   const counts = await deps.recordAttempt(deps.ipHash, deps.nowMs)
   if (
     counts.lastMinute > QUOTE_RATE_LIMIT_PER_MINUTE ||
@@ -166,7 +210,40 @@ export async function handleQuoteSubmission(
   ) {
     return { ok: false, formError: 'rateLimited' }
   }
+  return null
+}
 
+/**
+ * Order matters:
+ * 1. every attempt is counted first, valid or not, so invalid floods are limited too;
+ * 2. the payload is parsed with the shared schema (unknown keys stripped, every string bounded);
+ * 3. a filled honeypot gets a generic success and nothing is saved;
+ * 4. the signed start token enforces the minimum fill time;
+ * 5. Turnstile is checked only when switched on;
+ * 6. the attachments are checked (P5-T4: count, size, content); any refusal saves nothing;
+ * 7. a request identical to one saved from the same IP hash within the duplicate window gets a
+ *    generic success and is not saved again (P5-T5 item 2);
+ * 8. the request and its files are saved together, and the visitor sees success as soon as the
+ *    save succeeds.
+ * Nothing is stored before step 8, so every anti-abuse check runs before any file is written
+ * (P5-T4 item 9).
+ */
+export async function handleQuoteSubmission(
+  rawInput: unknown,
+  deps: QuoteHandlerDeps,
+  attachments: readonly QuoteAttachmentUpload[] = [],
+): Promise<QuoteSubmissionResult> {
+  const limited = await checkQuoteRateLimit(deps)
+  if (limited) return limited
+  return handleCountedQuoteSubmission(rawInput, deps, attachments)
+}
+
+/** Steps 2 to 8, for a caller that has already counted the attempt (`checkQuoteRateLimit`). */
+export async function handleCountedQuoteSubmission(
+  rawInput: unknown,
+  deps: QuoteHandlerDeps,
+  attachments: readonly QuoteAttachmentUpload[],
+): Promise<QuoteSubmissionResult> {
   const parsed = quoteSubmissionSchema.safeParse(rawInput)
   if (!parsed.success) {
     const dict = getDictionary(localeOf(rawInput))
@@ -206,6 +283,11 @@ export async function handleQuoteSubmission(
     return { ok: false, formError: 'invalid' }
   }
 
+  const acceptedAttachments = acceptQuoteAttachments(attachments)
+  if (!acceptedAttachments) {
+    return { ok: false, formError: 'attachments' }
+  }
+
   const record: PublicQuoteRequestData = {
     name: data.name,
     company: data.company,
@@ -234,8 +316,13 @@ export async function handleQuoteSubmission(
     if (recent.some((saved) => isSameQuoteRequest(saved, record))) {
       return { ok: true }
     }
-    await deps.saveRequest(record)
-  } catch {
+    await deps.saveRequest(record, acceptedAttachments)
+  } catch (error) {
+    // V-P5T4-2: the upload refused a file during the save; nothing was kept. Same message as the
+    // file check above, so a visitor is not told to retry a file that will never be accepted.
+    if (error instanceof QuoteAttachmentRejectedError) {
+      return { ok: false, formError: 'attachments' }
+    }
     return { ok: false, formError: 'unavailable' }
   }
   return { ok: true }

@@ -45,13 +45,21 @@ async function findQuotes(
   return ((await response.json()) as { docs: Array<Record<string, unknown>> }).docs
 }
 
-/** A server action call (Next sends the `next-action` header). The start action sends no form. */
+/**
+ * The start-token server action (Next sends the `next-action` header). Since P5-T4 the form is
+ * sent to the route `POST /api/quote-form` instead (see isQuoteSendRequest).
+ */
 function isStartActionRequest(request: Request): boolean {
   return (
     request.method() === 'POST' &&
     'next-action' in request.headers() &&
     !(request.postData() ?? '').includes('projectType')
   )
+}
+
+/** P5-T4: the form's answers and files go to the quote route as multipart/form-data. */
+function isQuoteSendRequest(request: Request): boolean {
+  return request.method() === 'POST' && new URL(request.url()).pathname === '/api/quote-form'
 }
 
 async function fillStep2(page: Page, email: string): Promise<void> {
@@ -221,13 +229,13 @@ for (const locale of LOCALES) {
         await page.setExtraHTTPHeaders({ 'x-real-ip': nextIp(viewport.width) })
         const email = uniqueEmail('stale-token', locale, viewport.width)
         let startCalls = 0
-        // The order of the form's server-action calls: a start-token fetch or the send itself.
+        // The order of the form's calls: a start-token fetch (server action) or the send (route).
         const actionCalls: ('start' | 'send')[] = []
         page.on('request', (request) => {
           if (isStartActionRequest(request)) {
             startCalls += 1
             actionCalls.push('start')
-          } else if (request.method() === 'POST' && 'next-action' in request.headers()) {
+          } else if (isQuoteSendRequest(request)) {
             actionCalls.push('send')
           }
         })

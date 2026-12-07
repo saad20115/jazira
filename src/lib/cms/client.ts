@@ -1,10 +1,28 @@
 import 'server-only'
 
+import fs from 'node:fs/promises'
+import path from 'node:path'
+
 import { unstable_cache } from 'next/cache'
 import { draftMode, headers } from 'next/headers'
-import { getPayload, type Payload, type Where } from 'payload'
+import {
+  commitTransaction,
+  createLocalReq,
+  getPayload,
+  initTransaction,
+  killTransaction,
+  type Payload,
+  ValidationError,
+  type Where,
+} from 'payload'
 
 import { env } from '@/env'
+import {
+  generateQuoteAttachmentStoredName,
+  QUOTE_ATTACHMENT_STORED_NAME_PATTERN,
+  QuoteAttachmentRejectedError,
+  type QuoteAttachmentMimeType,
+} from '@/lib/quote/schema'
 import type { Config } from '@/payload-types'
 import configPromise from '@payload-config'
 
@@ -763,20 +781,100 @@ export async function findRecentQuoteRequests(
 }
 
 /**
- * Saves a validated quote request, then queues its notification job. The visitor's success
- * depends only on the save (P5-T1 §2): a failed enqueue is logged by ID and never thrown, and the
- * record keeps `emailStatus: 'pending'` so staff can see it was not announced.
+ * P5-T4 — one file the quote handler has already checked: its content is `mimeType` (magic
+ * bytes, extension agreeing, within the size limit) and `originalName` is the sanitised display
+ * name. The stored name is made here, never taken from the visitor.
+ */
+export interface PublicQuoteAttachmentData {
+  originalName: string
+  mimeType: QuoteAttachmentMimeType
+  data: Buffer
+}
+
+/** Removes stored attachment files by their server-made names; a missing file is not an error. */
+async function removeQuoteAttachmentFiles(storedNames: readonly string[]): Promise<void> {
+  await Promise.all(
+    storedNames
+      .filter((name) => QUOTE_ATTACHMENT_STORED_NAME_PATTERN.test(name))
+      .map((name) =>
+        fs.rm(path.join(env.QUOTE_ATTACHMENTS_DIR, name), { force: true }).catch(() => undefined),
+      ),
+  )
+}
+
+/**
+ * Saves a validated quote request with its attachments, then queues its notification job.
+ *
+ * P5-T4 item 3, all or nothing: the attachments and the request are written in one database
+ * transaction. If any step fails the transaction is rolled back and every file already written to
+ * disk is removed, so there is never a request without its files, nor a file without its request.
+ *
+ * The visitor's success depends only on the save (P5-T1 §2): a failed enqueue is logged by ID and
+ * never thrown, and the record keeps `emailStatus: 'pending'` so staff can see it was not
+ * announced.
  */
 export async function createPublicQuoteRequest(
   data: PublicQuoteRequestData,
+  attachments: readonly PublicQuoteAttachmentData[] = [],
 ): Promise<{ id: number }> {
   const payload = await getInternalPayload()
-  const doc = await payload.create({
-    collection: 'quote-requests',
-    data: { ...data, status: 'new', emailStatus: 'pending', emailAttempts: 0 },
-    // z6-allow-override-access: Z4 — the collection denies every API create; this handler writes it after its own zod validation and anti-abuse checks.
-    overrideAccess: true,
-  })
+  const req = await createLocalReq({}, payload)
+  if (!(await initTransaction(req))) {
+    throw new Error('quote request: the database transaction could not be opened')
+  }
+  const storedNames: string[] = []
+  let doc: { id: number }
+  let savingAttachments = true
+  try {
+    const attachmentIds: number[] = []
+    for (const attachment of attachments) {
+      const storedName = generateQuoteAttachmentStoredName(attachment.mimeType)
+      storedNames.push(storedName)
+      const stored = await payload.create({
+        collection: 'quote-attachments',
+        data: { originalName: attachment.originalName },
+        file: {
+          data: attachment.data,
+          mimetype: attachment.mimeType,
+          name: storedName,
+          size: attachment.data.length,
+        },
+        depth: 0,
+        // z6-allow-override-access: P5-T4 — the collection denies every API create; the quote handler stores a file only after its own anti-abuse and content checks, and the collection's hook checks it again.
+        overrideAccess: true,
+        req,
+      })
+      if (typeof stored.filename === 'string' && stored.filename !== storedName) {
+        storedNames.push(stored.filename)
+      }
+      attachmentIds.push(stored.id)
+    }
+    savingAttachments = false
+    doc = await payload.create({
+      collection: 'quote-requests',
+      data: {
+        ...data,
+        attachments: attachmentIds,
+        status: 'new',
+        emailStatus: 'pending',
+        emailAttempts: 0,
+      },
+      depth: 0,
+      // z6-allow-override-access: Z4 — the collection denies every API create; this handler writes it after its own zod validation and anti-abuse checks.
+      overrideAccess: true,
+      req,
+    })
+    await commitTransaction(req)
+  } catch (error) {
+    await killTransaction(req)
+    await removeQuoteAttachmentFiles(storedNames)
+    // V-P5T4-2: the upload refused one of the files (Payload's own checks, such as its PDF
+    // check). The handler shows the attachments message for this, not "try again later".
+    if (savingAttachments && error instanceof ValidationError) {
+      throw new QuoteAttachmentRejectedError({ cause: error })
+    }
+    throw error
+  }
   try {
     await payload.jobs.queue({
       task: 'notifyQuoteRequest',

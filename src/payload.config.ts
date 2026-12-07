@@ -14,6 +14,7 @@ import { Brands } from './collections/Brands'
 import { Materials } from './collections/Materials'
 import { Media } from './collections/Media'
 import { Projects } from './collections/Projects'
+import { QuoteAttachments } from './collections/QuoteAttachments'
 import { QuoteRateLimits } from './collections/QuoteRateLimits'
 import { QuoteRequests } from './collections/QuoteRequests'
 import { Services } from './collections/Services'
@@ -135,6 +136,7 @@ const config = buildConfig({
     Team,
     Projects,
     QuoteRequests,
+    QuoteAttachments,
     QuoteRateLimits,
   ].map(withoutApiTab),
   globals: [

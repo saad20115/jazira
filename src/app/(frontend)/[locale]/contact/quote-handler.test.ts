@@ -3,18 +3,22 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('server-only', () => ({}))
 
 import type {
+  PublicQuoteAttachmentData,
   PublicQuoteRequestData,
   QuoteAttemptCounts,
   RecentQuoteRequestFields,
 } from '@/lib/cms/client'
+import { QuoteAttachmentRejectedError } from '@/lib/quote/schema'
 
 import {
+  acceptQuoteAttachments,
   handleQuoteSubmission,
   isSameQuoteRequest,
   issueQuoteStartToken,
   QUOTE_DUPLICATE_WINDOW_MS,
   QUOTE_MIN_FILL_TIME_MS,
   QUOTE_START_TOKEN_MAX_AGE_MS,
+  type QuoteAttachmentUpload,
   type QuoteHandlerDeps,
   readQuoteStartToken,
 } from './quote-handler'
@@ -29,7 +33,6 @@ function validInput(overrides: Record<string, unknown> = {}): Record<string, unk
     projectStage: 'design',
     servicesNeeded: ['hvac', 'fire-fighting'],
     projectLocation: 'makkah',
-    attachmentFileName: '',
     name: 'Test Visitor',
     company: 'Test Company',
     phone: '+966 57 353 4185',
@@ -387,5 +390,159 @@ describe('P5-T5 — quote handler fixes', () => {
       'servicesNeeded',
     ])
     expect(arErrors.projectType).toMatch(/[؀-ۿ]/)
+  })
+})
+
+describe('P5-T4 — attachments in the quote handler (items 2, 3, 4, 9)', () => {
+  const PDF_BYTES = new TextEncoder().encode('%PDF-1.7\n1 0 obj\n<<>>\nendobj\nxref\n%%EOF\n')
+  const PNG_BYTES = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13])
+  const JPEG_BYTES = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46])
+  const HTML_BYTES = new TextEncoder().encode('<!doctype html><script>alert(1)</script>')
+
+  function upload(name: string, data: Uint8Array, size = data.byteLength): QuoteAttachmentUpload {
+    return { name, size, data }
+  }
+
+  function depsCapturingFiles(overrides: Partial<QuoteHandlerDeps> = {}) {
+    const files: PublicQuoteAttachmentData[][] = []
+    const deps = makeDeps({
+      saveRequest: (_data, attachments) => {
+        files.push([...attachments])
+        return Promise.resolve({ id: files.length })
+      },
+      ...overrides,
+    })
+    return { deps, files }
+  }
+
+  it('stores one PDF and two images with their detected types and sanitised display names', async () => {
+    const { deps, files } = depsCapturingFiles()
+    const result = await handleQuoteSubmission(validInput(), deps, [
+      upload('C:\\fakepath\\..\\Floor plan.PDF', PDF_BYTES),
+      upload('site\u202Egpj.png', PNG_BYTES),
+      upload('photo.jpeg', JPEG_BYTES),
+    ])
+    expect(result).toEqual({ ok: true })
+    expect(files).toHaveLength(1)
+    expect(files[0]?.map((file) => [file.originalName, file.mimeType])).toEqual([
+      ['Floor plan.pdf', 'application/pdf'],
+      ['sitegpj.png', 'image/png'],
+      ['photo.jpeg', 'image/jpeg'],
+    ])
+    expect(Buffer.isBuffer(files[0]?.[0]?.data)).toBe(true)
+    expect(files[0]?.[0]?.data.length).toBe(PDF_BYTES.byteLength)
+  })
+
+  it('a request with no files is saved with an empty attachment list', async () => {
+    const { deps, files } = depsCapturingFiles()
+    expect(await handleQuoteSubmission(validInput(), deps)).toEqual({ ok: true })
+    expect(files).toEqual([[]])
+  })
+
+  it('refuses a 4th file, an 11 MB file, an empty file, a renamed HTML file and a file with no extension; nothing is saved', async () => {
+    const refusedSets: Array<[string, QuoteAttachmentUpload[]]> = [
+      [
+        '4 files',
+        [
+          upload('a.pdf', PDF_BYTES),
+          upload('b.pdf', PDF_BYTES),
+          upload('c.png', PNG_BYTES),
+          upload('d.jpg', JPEG_BYTES),
+        ],
+      ],
+      ['11 MB', [upload('big.pdf', PDF_BYTES, 11 * 1024 * 1024)]],
+      ['empty', [upload('empty.pdf', new Uint8Array(0))]],
+      ['html as pdf', [upload('drawing.pdf', HTML_BYTES)]],
+      ['html as jpg', [upload('photo.jpg', HTML_BYTES)]],
+      ['no extension', [upload('drawing', PDF_BYTES)]],
+      ['one bad among good', [upload('a.pdf', PDF_BYTES), upload('b.png', HTML_BYTES)]],
+    ]
+    for (const [label, uploads] of refusedSets) {
+      const { deps, files } = depsCapturingFiles()
+      expect(await handleQuoteSubmission(validInput(), deps, uploads), label).toEqual({
+        ok: false,
+        formError: 'attachments',
+      })
+      expect(files, label).toHaveLength(0)
+    }
+  })
+
+  it('the anti-abuse checks run first: a rate-limited, honeypot, too-fast or forged submission stores no file', async () => {
+    const files = [upload('a.pdf', PDF_BYTES)]
+
+    const limited = depsCapturingFiles({
+      recordAttempt: () => Promise.resolve({ lastMinute: 4, lastDay: 4 }),
+    })
+    expect(await handleQuoteSubmission(validInput(), limited.deps, files)).toEqual({
+      ok: false,
+      formError: 'rateLimited',
+    })
+    expect(limited.files).toHaveLength(0)
+
+    const honeypot = depsCapturingFiles()
+    expect(
+      await handleQuoteSubmission(validInput({ honeypot: 'bot text' }), honeypot.deps, files),
+    ).toEqual({ ok: true })
+    expect(honeypot.files).toHaveLength(0)
+
+    const tooFast = depsCapturingFiles()
+    expect(
+      await handleQuoteSubmission(
+        validInput({ startToken: issueQuoteStartToken(NOW - 1_000, KEY) }),
+        tooFast.deps,
+        files,
+      ),
+    ).toEqual({ ok: false, formError: 'invalid' })
+    expect(tooFast.files).toHaveLength(0)
+
+    const forged = depsCapturingFiles()
+    expect(
+      await handleQuoteSubmission(
+        validInput({ startToken: issueQuoteStartToken(NOW - 10_000, 'another-key') }),
+        forged.deps,
+        files,
+      ),
+    ).toEqual({ ok: false, formError: 'invalid' })
+    expect(forged.files).toHaveLength(0)
+  })
+
+  it('a failed save (the files or the request) shows the generic error', async () => {
+    const { deps } = depsCapturingFiles({
+      saveRequest: () => Promise.reject(new Error('EACCES: /var/lib/aljazira/quote-attachments')),
+    })
+    const result = await handleQuoteSubmission(validInput(), deps, [upload('a.pdf', PDF_BYTES)])
+    expect(result).toEqual({ ok: false, formError: 'unavailable' })
+    expect(JSON.stringify(result)).not.toContain('EACCES')
+  })
+
+  it('V-P5T4-2: a file the upload refuses during the save gets the attachments message, not "try again"', async () => {
+    const { deps } = depsCapturingFiles({
+      saveRequest: () => Promise.reject(new QuoteAttachmentRejectedError()),
+    })
+    const result = await handleQuoteSubmission(validInput(), deps, [upload('a.pdf', PDF_BYTES)])
+    expect(result).toEqual({ ok: false, formError: 'attachments' })
+  })
+
+  it('V-P5T4-2: a PDF without xref and %%EOF at its end is refused before anything is saved', async () => {
+    const { deps, files } = depsCapturingFiles()
+    const damaged = new TextEncoder().encode('%PDF-1.7\n1 0 obj\n<<>>\nendobj\n')
+    const result = await handleQuoteSubmission(validInput(), deps, [upload('a.pdf', damaged)])
+    expect(result).toEqual({ ok: false, formError: 'attachments' })
+    expect(files).toHaveLength(0)
+    expect(acceptQuoteAttachments([upload('a.pdf', damaged)])).toBeNull()
+  })
+
+  it('acceptQuoteAttachments mirrors the browser check and caps the count at 3', () => {
+    expect(acceptQuoteAttachments([])).toEqual([])
+    expect(
+      acceptQuoteAttachments(Array.from({ length: 3 }, () => upload('a.png', PNG_BYTES))),
+    ).toHaveLength(3)
+    expect(
+      acceptQuoteAttachments(Array.from({ length: 4 }, () => upload('a.png', PNG_BYTES))),
+    ).toBeNull()
+    // A declared size under the limit does not hide a longer buffer.
+    expect(acceptQuoteAttachments([upload('a.pdf', PDF_BYTES, 1)])?.[0]?.data.length).toBe(
+      PDF_BYTES.byteLength,
+    )
   })
 })

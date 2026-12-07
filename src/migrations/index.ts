@@ -11,6 +11,7 @@ import * as migration_20261025_002404_p4_t2_projects_review_fields from './20261
 import * as migration_20261101_133828_p4_t2_r2_media_placeholder from './20261101_133828_p4_t2_r2_media_placeholder'
 import * as migration_20261110_134937_p5_t1_quote_answers_rate_limits from './20261110_134937_p5_t1_quote_answers_rate_limits'
 import * as migration_20261111_065443_p5_t2_jobs_retention from './20261111_065443_p5_t2_jobs_retention'
+import * as migration_20261206_075632_p5_t4_quote_attachments from './20261206_075632_p5_t4_quote_attachments'
 
 export const migrations = [
   {
@@ -77,5 +78,10 @@ export const migrations = [
     up: migration_20261111_065443_p5_t2_jobs_retention.up,
     down: migration_20261111_065443_p5_t2_jobs_retention.down,
     name: '20261111_065443_p5_t2_jobs_retention',
+  },
+  {
+    up: migration_20261206_075632_p5_t4_quote_attachments.up,
+    down: migration_20261206_075632_p5_t4_quote_attachments.down,
+    name: '20261206_075632_p5_t4_quote_attachments',
   },
 ]

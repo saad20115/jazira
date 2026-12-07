@@ -19,7 +19,6 @@ describe('P3-T9 — Shared Quote Form Zod Schema & Stub Server Action', () => {
       projectStage: 'design',
       servicesNeeded: ['hvac', 'fire-fighting'],
       projectLocation: 'makkah',
-      attachmentFileName: 'boq.pdf',
     })
     expect(step1Ok.success).toBe(true)
 
@@ -69,7 +68,6 @@ describe('P3-T9 — Shared Quote Form Zod Schema & Stub Server Action', () => {
       projectStage: 'design',
       servicesNeeded: ['hvac', 'fire-fighting'],
       projectLocation: 'makkah',
-      attachmentFileName: '',
       name: 'Eng. Tariq Al-Harbi',
       company: 'Al-Kholoud Contracting',
       phone: '0573534185',

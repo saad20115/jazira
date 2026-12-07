@@ -22,6 +22,7 @@ next-env.d.ts
 # Local media uploads
 /media/
 /videos/
+/quote-attachments/
 /public/media/
 
 # 3D assets generated from 3d/web/ by scripts/sync-3d-assets.mjs (P3-T5)

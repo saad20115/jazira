@@ -9,6 +9,9 @@ import { formatPhoneForDisplay } from '../lib/quote/schema'
  * only, never to the visitor (Q1). It carries only the fields staff need to act, plus a link to
  * the request in `/admin`; never the IP hash or the user agent. Every CMS/visitor value is
  * HTML-escaped.
+ *
+ * P5-T4 item 7: the visitor's files are listed by their sanitised display names only. They are
+ * never attached to the e-mail; staff download them from the request in the dashboard.
  */
 export interface QuoteNotificationInput {
   id: number
@@ -23,6 +26,8 @@ export interface QuoteNotificationInput {
   servicesNeeded?: string[] | null
   message?: string | null
   locale?: string | null
+  /** P5-T4: the display names of the request's attachments, in the order they were sent. */
+  attachmentNames?: readonly string[] | null
 }
 
 export interface QuoteNotificationEmail {
@@ -81,12 +86,16 @@ const EMAIL_COPY = {
     intro: 'A visitor sent a quote request from the website.',
     open: 'Open the request in the dashboard',
     language: 'Form language',
+    files: 'Attached files',
+    filesNote: 'Download them from the request in the dashboard.',
   },
   ar: {
     heading: 'طلب عرض سعر جديد',
     intro: 'أرسل زائر طلب عرض سعر من الموقع.',
     open: 'افتح الطلب في لوحة التحكم',
     language: 'لغة النموذج',
+    files: 'الملفات المرفقة',
+    filesNote: 'نزّلها من الطلب في لوحة التحكم.',
   },
 } as const
 
@@ -114,7 +123,14 @@ export function buildQuoteNotificationEmail(
   const blocks = (['ar', 'en'] as const).map((lang) => {
     const dict = lang === 'ar' ? arDictionary : enDictionary
     const copy = EMAIL_COPY[lang]
-    const rows = [...rowsFor(input, dict), [copy.language, formLanguage] as [string, string]]
+    const fileNames = (input.attachmentNames ?? []).filter((name) => name.trim().length > 0)
+    const fileRows: Array<[string, string]> =
+      fileNames.length > 0 ? [[copy.files, `${fileNames.join('\n')}\n(${copy.filesNote})`]] : []
+    const rows = [
+      ...rowsFor(input, dict),
+      ...fileRows,
+      [copy.language, formLanguage] as [string, string],
+    ]
     return { lang, copy, rows }
   })
 

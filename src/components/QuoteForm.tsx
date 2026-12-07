@@ -13,9 +13,20 @@ import {
 
 import { Button } from '@/components/Button'
 import { CmsLink } from '@/components/CmsLink'
-import { formatStepCounter, getDictionary, type SupportedLocale } from '@/i18n'
 import {
+  formatAttachmentCount,
+  formatAttachmentRemoveLabel,
+  formatStepCounter,
+  getDictionary,
+  type SupportedLocale,
+} from '@/i18n'
+import {
+  checkQuoteAttachment,
   formatPhoneForDisplay,
+  QUOTE_ATTACHMENT_ACCEPT,
+  QUOTE_ATTACHMENT_MAX_FILES,
+  QUOTE_ATTACHMENT_PDF_TAIL_BYTES,
+  QUOTE_ATTACHMENT_SIGNATURE_BYTES,
   QUOTE_FIELD_MAX_LENGTH,
   QUOTE_MIN_FILL_TIME_MS,
   QUOTE_PREFERRED_CONTACT_VALUES,
@@ -24,6 +35,7 @@ import {
   QUOTE_PROJECT_TYPE_VALUES,
   QUOTE_SERVICE_NEEDED_VALUES,
   QUOTE_START_TOKEN_MAX_AGE_MS,
+  type QuoteAttachmentProblem,
   type QuoteFieldErrorKey,
   type QuotePreferredContact,
   type QuoteProjectLocation,
@@ -40,7 +52,7 @@ import {
 import styles from './QuoteForm.module.css'
 
 /** Generic, form-level failure codes from the server (P5-T1 §3: no internal details). */
-export type QuoteFormErrorCode = 'invalid' | 'rateLimited' | 'unavailable'
+export type QuoteFormErrorCode = 'invalid' | 'rateLimited' | 'unavailable' | 'attachments'
 
 export interface QuoteFormSubmitResult {
   ok: boolean
@@ -66,9 +78,100 @@ export interface QuoteFormProps {
    * (item 5). The same answers come back when the form resets after a successful send.
    */
   initialAnswers?: QuoteFormInitialAnswers
-  onSubmitAction?: (payload: QuoteSubmissionPayload) => Promise<QuoteFormSubmitResult>
+  /** Replaces the network send (tests). Gets the answers and the chosen files. */
+  onSubmitAction?: (
+    payload: QuoteSubmissionPayload,
+    attachments: readonly File[],
+  ) => Promise<QuoteFormSubmitResult>
+  /**
+   * P5-T4: where the form posts the answers and the files (`multipart/form-data`). The page
+   * passes `/api/quote-form`; without it and without `onSubmitAction` nothing is sent (previews).
+   */
+  submitEndpoint?: string
   /** P5-T1: fetches the server-signed "form opened at" token when the form mounts. */
   onStartAction?: () => Promise<string>
+}
+
+/** P5-T4 item 8: one file the visitor chose, already checked against the owner limits. */
+interface ChosenAttachment {
+  key: string
+  file: File
+}
+
+/** A refusal in the browser: one of the content/size problems, or one file too many. */
+type AttachmentRefusal = QuoteAttachmentProblem | 'tooMany'
+
+const FORM_ERROR_CODES: readonly QuoteFormErrorCode[] = [
+  'invalid',
+  'rateLimited',
+  'unavailable',
+  'attachments',
+]
+
+/** Reads the route's JSON reply; anything unexpected is the generic "unavailable". */
+function toSubmitResult(reply: unknown): QuoteFormSubmitResult {
+  if (typeof reply !== 'object' || reply === null) return { ok: false, formError: 'unavailable' }
+  const record = reply as Record<string, unknown>
+  if (record.ok === true) return { ok: true }
+  if (typeof record.fieldErrors === 'object' && record.fieldErrors !== null) {
+    const fieldErrors: Partial<Record<QuoteFieldErrorKey, string>> = {}
+    for (const [key, value] of Object.entries(record.fieldErrors)) {
+      if (isQuoteFieldErrorKey(key) && typeof value === 'string') fieldErrors[key] = value
+    }
+    return { ok: false, fieldErrors }
+  }
+  const code = FORM_ERROR_CODES.find((candidate) => candidate === record.formError)
+  return { ok: false, formError: code ?? 'unavailable' }
+}
+
+/**
+ * P5-T4: sends the answers (JSON part `payload`) and the files (`attachments` parts) to the quote
+ * route. A 413 from the route or from the reverse proxy is the generic attachments refusal.
+ */
+async function postQuoteForm(
+  endpoint: string,
+  payload: QuoteSubmissionPayload,
+  attachments: readonly File[],
+): Promise<QuoteFormSubmitResult> {
+  const body = new FormData()
+  body.append('payload', JSON.stringify(payload))
+  for (const file of attachments) {
+    body.append('attachments', file, file.name)
+  }
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    body,
+    credentials: 'same-origin',
+    headers: { Accept: 'application/json' },
+  })
+  if (response.status === 413) return { ok: false, formError: 'attachments' }
+  try {
+    return toSubmitResult(await response.json())
+  } catch {
+    return { ok: false, formError: 'unavailable' }
+  }
+}
+
+/** "350 KB" / "2.4 MB" in the visitor's language. */
+function formatAttachmentSize(
+  bytes: number,
+  units: { uploadSizeKb: string; uploadSizeMb: string },
+): string {
+  if (bytes < 1024 * 1024) {
+    return `${String(Math.max(1, Math.round(bytes / 1024)))} ${units.uploadSizeKb}`
+  }
+  return `${(bytes / (1024 * 1024)).toFixed(1)} ${units.uploadSizeMb}`
+}
+
+/** Checks one chosen file in the browser, the same way the server will (content, size, name). */
+async function checkChosenFile(file: File): Promise<AttachmentRefusal | null> {
+  const header = new Uint8Array(await file.slice(0, QUOTE_ATTACHMENT_SIGNATURE_BYTES).arrayBuffer())
+  // V-P5T4-2: a PDF's last bytes, for the same integrity check Payload runs at upload.
+  const tail = new Uint8Array(
+    await file.slice(Math.max(0, file.size - QUOTE_ATTACHMENT_PDF_TAIL_BYTES)).arrayBuffer(),
+  )
+  const checked = checkQuoteAttachment({ name: file.name, size: file.size, header, tail })
+  return checked.ok ? null : checked.problem
 }
 
 export interface QuoteFormInitialAnswers {
@@ -331,6 +434,7 @@ export function QuoteForm({
   initialSuccessOpen = false,
   initialAnswers,
   onSubmitAction,
+  submitEndpoint,
   onStartAction,
 }: QuoteFormProps): ReactElement {
   const dict = getDictionary(locale)
@@ -350,7 +454,12 @@ export function QuoteForm({
   const [projectLocation, setProjectLocation] = useState<QuoteProjectLocation | ''>(
     initialAnswers?.projectLocation ?? '',
   )
-  const [attachmentFileName, setAttachmentFileName] = useState<string>('')
+  // P5-T4 item 8: the files themselves (up to 3), each already checked in the browser.
+  const [attachments, setAttachments] = useState<ChosenAttachment[]>([])
+  const [attachmentRefusal, setAttachmentRefusal] = useState<AttachmentRefusal | null>(null)
+  const attachmentKeySeqRef = useRef<number>(0)
+  /** After a file is removed: the index of the remove button to focus, or -1 for the picker. */
+  const pendingAttachmentFocusRef = useRef<number | null>(null)
 
   const [name, setName] = useState<string>('')
   const [company, setCompany] = useState<string>('')
@@ -446,7 +555,8 @@ export function QuoteForm({
     setProjectStage(initialAnswers?.projectStage ?? '')
     setServicesNeeded([...(initialAnswers?.servicesNeeded ?? [])])
     setProjectLocation(initialAnswers?.projectLocation ?? '')
-    setAttachmentFileName('')
+    setAttachments([])
+    setAttachmentRefusal(null)
     setName('')
     setCompany('')
     setPhone('')
@@ -506,13 +616,81 @@ export function QuoteForm({
     })
   }
 
+  /**
+   * P5-T4 item 8. Files chosen in the picker are checked here first (the same content, size and
+   * extension check as the server). A choice that would go past 3 files, or holds any refused
+   * file, adds nothing and says why; the files already in the list stay.
+   */
+  const handleFilesChosen = async (input: HTMLInputElement): Promise<void> => {
+    const chosen = Array.from(input.files ?? [])
+    // Cleared so the same file can be chosen again after a removal.
+    input.value = ''
+    if (chosen.length === 0) return
+    if (attachments.length + chosen.length > QUOTE_ATTACHMENT_MAX_FILES) {
+      setAttachmentRefusal('tooMany')
+      return
+    }
+    for (const file of chosen) {
+      const refusal = await checkChosenFile(file)
+      if (refusal) {
+        setAttachmentRefusal(refusal)
+        return
+      }
+    }
+    setAttachmentRefusal(null)
+    setAttachments((current) => {
+      if (current.length + chosen.length > QUOTE_ATTACHMENT_MAX_FILES) return current
+      return [
+        ...current,
+        ...chosen.map((file) => {
+          attachmentKeySeqRef.current += 1
+          return { key: `attachment-${String(attachmentKeySeqRef.current)}`, file }
+        }),
+      ]
+    })
+  }
+
+  const removeAttachment = (index: number): void => {
+    setAttachmentRefusal(null)
+    setAttachments((current) => current.filter((_, position) => position !== index))
+    // Focus stays in the list: the next file's remove button, else the previous one, else the
+    // picker.
+    pendingAttachmentFocusRef.current =
+      attachments.length > 1 ? Math.min(index, attachments.length - 2) : -1
+  }
+
+  useEffect(() => {
+    const focusIndex = pendingAttachmentFocusRef.current
+    if (focusIndex === null) return
+    pendingAttachmentFocusRef.current = null
+    if (focusIndex < 0) {
+      fileInputRef.current?.focus()
+    } else {
+      formContainerRef.current
+        ?.querySelectorAll<HTMLButtonElement>('[data-quote-attachment-remove]')
+        [focusIndex]?.focus()
+    }
+  }, [attachments])
+
+  const attachmentRefusalText =
+    attachmentRefusal === 'tooMany'
+      ? dict.quoteForm.uploadErrorTooMany
+      : attachmentRefusal === 'tooLarge'
+        ? dict.quoteForm.uploadErrorTooLarge
+        : attachmentRefusal === 'empty'
+          ? dict.quoteForm.uploadErrorEmpty
+          : attachmentRefusal === 'damaged'
+            ? dict.quoteForm.uploadErrorDamaged
+            : attachmentRefusal === 'type'
+              ? dict.quoteForm.uploadErrorType
+              : null
+
   const handleNextFromStep1 = (): void => {
     const parsed = quoteStep1Schema.safeParse({
       projectType,
       projectStage,
       servicesNeeded,
       projectLocation,
-      attachmentFileName,
     })
 
     if (!parsed.success) {
@@ -561,7 +739,6 @@ export function QuoteForm({
       projectStage,
       servicesNeeded,
       projectLocation,
-      attachmentFileName,
     })
     if (!step1Parsed.success) {
       showFieldErrors(collectFieldErrors(step1Parsed.error.issues))
@@ -607,8 +784,13 @@ export function QuoteForm({
         startToken: token,
         turnstileToken: '',
       }
-      if (onSubmitAction) {
-        const result = await onSubmitAction(payload)
+      const files = attachments.map((attachment) => attachment.file)
+      const result = onSubmitAction
+        ? await onSubmitAction(payload, files)
+        : submitEndpoint
+          ? await postQuoteForm(submitEndpoint, payload, files)
+          : null
+      if (result) {
         if (!result.ok) {
           if (result.fieldErrors && Object.keys(result.fieldErrors).length > 0) {
             showFieldErrors(result.fieldErrors)
@@ -662,10 +844,13 @@ export function QuoteForm({
     ? formatPhoneForDisplay(resolvePhoneCandidate(phone))
     : `${dict.quoteForm.mobilePrefix} ${dict.quoteForm.mobilePlaceholder}`
   const displayContactSummary = `${name.trim() || dict.quoteForm.fullNameLabel} · ${displayPhone}`
-  const displayFilesSummary =
-    attachmentFileName || (initialStep === 3 && !name.trim())
-      ? dict.quoteForm.summaryOneFileAttached
-      : dict.quoteForm.summaryNoFiles
+  // P5-T4 item 8: the real number of chosen files.
+  const displayFilesSummary = [
+    dict.quoteForm.summaryNoFiles,
+    dict.quoteForm.summaryOneFileAttached,
+    dict.quoteForm.summaryTwoFilesAttached,
+    dict.quoteForm.summaryThreeFilesAttached,
+  ][attachments.length]
 
   // P5-T5 item 7: the visible marker is hidden from screen readers; the control itself carries
   // `required` (or, for the services buttons, a screen-reader text in the legend).
@@ -957,34 +1142,94 @@ export function QuoteForm({
                 ) : null}
               </div>
 
-              {/* Upload Drawings or BOQ (`103:387`) */}
-              <div className={styles.uploadBox}>
-                <input
-                  ref={fileInputRef}
-                  id="quote-attachment"
-                  type="file"
-                  accept=".pdf,.dwg,.xlsx,.xls"
-                  className={styles.hiddenFileInput}
-                  onChange={(event) => {
-                    const file = event.target.files?.[0]
-                    setAttachmentFileName(file ? file.name : '')
-                  }}
-                />
-                <label htmlFor="quote-attachment" className={styles.uploadLabel}>
-                  <span className={styles.uploadIcon}>
-                    <UploadSvg />
-                  </span>
-                  <span className={styles.uploadTextCol}>
-                    <span className={`${styles.uploadTitle} t-body-s`}>
-                      {dict.quoteForm.uploadTitle}
+              {/* Upload Drawings or BOQ (`103:387`); P5-T4 item 8: up to 3 checked files. */}
+              <div className={styles.uploadGroup} data-quote-attachments="">
+                <div className={styles.uploadBox}>
+                  <input
+                    ref={fileInputRef}
+                    id="quote-attachment"
+                    type="file"
+                    multiple
+                    accept={QUOTE_ATTACHMENT_ACCEPT}
+                    className={styles.hiddenFileInput}
+                    aria-describedby={
+                      attachmentRefusalText
+                        ? 'quote-attachment-limits quote-attachment-error'
+                        : 'quote-attachment-limits'
+                    }
+                    aria-invalid={attachmentRefusalText ? true : undefined}
+                    data-quote-attachment-input=""
+                    onChange={(event) => {
+                      void handleFilesChosen(event.currentTarget)
+                    }}
+                  />
+                  <label htmlFor="quote-attachment" className={styles.uploadLabel}>
+                    <span className={styles.uploadIcon}>
+                      <UploadSvg />
                     </span>
-                    <span className={`${styles.uploadSubtitle} t-caption-s`}>
-                      {attachmentFileName
-                        ? `${dict.quoteForm.uploadSelectedPrefix} ${attachmentFileName}`
-                        : dict.quoteForm.uploadSubtitle}
+                    <span className={styles.uploadTextCol}>
+                      <span className={`${styles.uploadTitle} t-body-s`}>
+                        {dict.quoteForm.uploadTitle}
+                      </span>
+                      <span
+                        id="quote-attachment-limits"
+                        className={`${styles.uploadSubtitle} t-caption-s`}
+                        data-quote-attachment-limits=""
+                      >
+                        {dict.quoteForm.uploadSubtitle}
+                      </span>
                     </span>
-                  </span>
-                </label>
+                  </label>
+                </div>
+                {attachmentRefusalText ? (
+                  <p
+                    id="quote-attachment-error"
+                    role="alert"
+                    className={`${styles.errorText} t-caption`}
+                    data-quote-attachment-error=""
+                  >
+                    {attachmentRefusalText}
+                  </p>
+                ) : null}
+                {attachments.length > 0 ? (
+                  <ul className={styles.attachmentList} aria-label={dict.quoteForm.uploadListLabel}>
+                    {attachments.map((attachment, index) => (
+                      <li
+                        key={attachment.key}
+                        className={styles.attachmentItem}
+                        data-quote-attachment=""
+                      >
+                        <span className={`${styles.attachmentName} t-body-s`} dir="auto">
+                          {attachment.file.name}
+                        </span>
+                        <span className={`${styles.attachmentSize} t-caption-s`}>
+                          {formatAttachmentSize(attachment.file.size, dict.quoteForm)}
+                        </span>
+                        <button
+                          type="button"
+                          className={styles.attachmentRemove}
+                          aria-label={formatAttachmentRemoveLabel(
+                            dict.quoteForm.uploadRemoveLabel,
+                            attachment.file.name,
+                          )}
+                          data-quote-attachment-remove=""
+                          onClick={() => {
+                            removeAttachment(index)
+                          }}
+                        >
+                          <span aria-hidden="true">×</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+                <p className="sr-only" aria-live="polite" data-quote-attachment-count="">
+                  {formatAttachmentCount(
+                    dict.quoteForm.uploadCountTemplate,
+                    attachments.length,
+                    QUOTE_ATTACHMENT_MAX_FILES,
+                  )}
+                </p>
               </div>
 
               <Button
@@ -1259,7 +1504,9 @@ export function QuoteForm({
                   <span className={`${styles.summaryLabel} t-body-s`}>
                     {dict.quoteForm.summaryFilesLabel}
                   </span>
-                  <span className={`${styles.summaryValue} t-body-s`}>{displayFilesSummary}</span>
+                  <span className={`${styles.summaryValue} t-body-s`} data-quote-summary-files="">
+                    {displayFilesSummary}
+                  </span>
                 </div>
                 <div className={styles.summaryRow}>
                   <span className={`${styles.summaryLabel} t-body-s`}>
@@ -1469,7 +1716,9 @@ export function QuoteForm({
                 ? dict.overlays.messageFailedRateLimited
                 : formError === 'invalid'
                   ? dict.overlays.messageFailedInvalid
-                  : dict.overlays.messageFailedUnavailable}
+                  : formError === 'attachments'
+                    ? dict.overlays.messageFailedAttachments
+                    : dict.overlays.messageFailedUnavailable}
             </p>
 
             <button

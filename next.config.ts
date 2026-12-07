@@ -45,7 +45,7 @@ const nextConfig: NextConfig = {
     globalNotFound: true,
   },
   outputFileTracingExcludes: {
-    '*': ['./media/**', './videos/**', './storage/**'],
+    '*': ['./media/**', './videos/**', './quote-attachments/**', './storage/**'],
   },
   images: {
     remotePatterns: [],
@@ -124,7 +124,13 @@ const nextConfig: NextConfig = {
     }
     webpackConfig.watchOptions = {
       ...webpackConfig.watchOptions,
-      ignored: ['**/node_modules/**', '**/media/**', '**/videos/**', '**/storage/**'],
+      ignored: [
+        '**/node_modules/**',
+        '**/media/**',
+        '**/videos/**',
+        '**/quote-attachments/**',
+        '**/storage/**',
+      ],
     }
 
     return webpackConfig

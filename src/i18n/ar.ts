@@ -265,6 +265,8 @@ export interface UiDictionary {
     messageFailedInvalid: string
     messageFailedRateLimited: string
     messageFailedUnavailable: string
+    /** P5-T4: a file was refused by the server; generic, names the limits only. */
+    messageFailedAttachments: string
   }
   privacy: {
     emptyNotice: string
@@ -289,8 +291,21 @@ export interface UiDictionary {
     servicesNeededLabel: string
     projectLocationLabel: string
     uploadTitle: string
+    /** P5-T4: the owner limits, shown in the upload box. */
     uploadSubtitle: string
-    uploadSelectedPrefix: string
+    uploadListLabel: string
+    /** "{name}" is replaced with the file name. */
+    uploadRemoveLabel: string
+    /** "{count}" and "{max}" are replaced; announced to screen readers after each change. */
+    uploadCountTemplate: string
+    uploadSizeKb: string
+    uploadSizeMb: string
+    uploadErrorTooMany: string
+    uploadErrorTooLarge: string
+    uploadErrorType: string
+    uploadErrorEmpty: string
+    /** V-P5T4-2: a PDF that fails the upload's own integrity check. */
+    uploadErrorDamaged: string
     continueToContact: string
     fullNameLabel: string
     fullNamePlaceholder: string
@@ -310,6 +325,8 @@ export interface UiDictionary {
     summaryFilesLabel: string
     summaryNoFiles: string
     summaryOneFileAttached: string
+    summaryTwoFilesAttached: string
+    summaryThreeFilesAttached: string
     summaryContactLabel: string
     messageOptionalLabel: string
     messagePlaceholder: string
@@ -647,6 +664,8 @@ export const arDictionary = {
     messageFailedInvalid: 'يرجى مراجعة بيانات النموذج ثم المحاولة مرة أخرى.',
     messageFailedRateLimited: 'محاولات كثيرة خلال وقت قصير. يرجى المحاولة لاحقاً.',
     messageFailedUnavailable: 'حدث خطأ مؤقت من جهتنا. يرجى المحاولة مرة أخرى بعد قليل.',
+    messageFailedAttachments:
+      'تعذّر قبول الملفات المرفقة. أرفق حتى 3 ملفات PDF أو JPG أو PNG، لا يتجاوز كل منها 10 ميجابايت.',
   },
   privacy: {
     emptyNotice: 'يتم حالياً إعداد محتوى سياسة الخصوصية للنشر.',
@@ -671,8 +690,17 @@ export const arDictionary = {
     servicesNeededLabel: 'الخدمات المطلوبة',
     projectLocationLabel: 'موقع المشروع',
     uploadTitle: 'إرفاق المخططات أو جداول الكميات (BOQ)',
-    uploadSubtitle: 'PDF, DWG, XLSX · حتى 25 ميجابايت',
-    uploadSelectedPrefix: 'الملف المحدد:',
+    uploadSubtitle: 'PDF أو JPG أو PNG · حتى 3 ملفات، 10 ميجابايت لكل ملف',
+    uploadListLabel: 'الملفات المرفقة',
+    uploadRemoveLabel: 'إزالة {name}',
+    uploadCountTemplate: 'تم إرفاق {count} من {max} ملفات',
+    uploadSizeKb: 'كيلوبايت',
+    uploadSizeMb: 'ميجابايت',
+    uploadErrorTooMany: 'يمكنك إرفاق 3 ملفات كحد أقصى.',
+    uploadErrorTooLarge: 'يجب ألا يتجاوز حجم كل ملف 10 ميجابايت.',
+    uploadErrorType: 'يمكن إرفاق ملفات PDF أو JPG أو PNG فقط.',
+    uploadErrorEmpty: 'هذا الملف فارغ.',
+    uploadErrorDamaged: 'يبدو أن ملف PDF هذا تالف. صدّره مرة أخرى ثم أرفقه.',
     continueToContact: 'المتابعة إلى بيانات التواصل',
     fullNameLabel: 'الاسم الكامل',
     fullNamePlaceholder: 'أدخل اسمك الكامل',
@@ -692,6 +720,8 @@ export const arDictionary = {
     summaryFilesLabel: 'الملفات',
     summaryNoFiles: 'بدون مرفقات',
     summaryOneFileAttached: 'مرفق واحد',
+    summaryTwoFilesAttached: 'مرفقان',
+    summaryThreeFilesAttached: '3 مرفقات',
     summaryContactLabel: 'التواصل',
     messageOptionalLabel: 'رسالة إضافية (اختياري)',
     messagePlaceholder: 'أي تفاصيل أخرى تود إخبارنا بها عن المشروع؟',

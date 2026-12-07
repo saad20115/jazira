@@ -77,6 +77,7 @@ export interface Config {
     team: Team;
     projects: Project;
     'quote-requests': QuoteRequest;
+    'quote-attachments': QuoteAttachment;
     'quote-rate-limits': QuoteRateLimit;
     'payload-kv': PayloadKv;
     'payload-jobs': PayloadJob;
@@ -96,6 +97,7 @@ export interface Config {
     team: TeamSelect<false> | TeamSelect<true>;
     projects: ProjectsSelect<false> | ProjectsSelect<true>;
     'quote-requests': QuoteRequestsSelect<false> | QuoteRequestsSelect<true>;
+    'quote-attachments': QuoteAttachmentsSelect<false> | QuoteAttachmentsSelect<true>;
     'quote-rate-limits': QuoteRateLimitsSelect<false> | QuoteRateLimitsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-jobs': PayloadJobsSelect<false> | PayloadJobsSelect<true>;
@@ -670,6 +672,10 @@ export interface QuoteRequest {
   projectLocation?: ('makkah' | 'riyadh' | 'jeddah' | 'madinah' | 'eastern-province' | 'neom-red-sea' | 'other') | null;
   preferredContact?: ('whatsapp' | 'phone' | 'email') | null;
   message?: string | null;
+  /**
+   * PDF, JPG or PNG files the visitor sent (up to 3). Download only; deleted with the request.
+   */
+  attachments?: (number | QuoteAttachment)[] | null;
   locale: 'ar' | 'en';
   sourcePage?: string | null;
   consent: boolean;
@@ -689,6 +695,28 @@ export interface QuoteRequest {
   userAgent?: string | null;
   createdAt: string;
   updatedAt: string;
+}
+/**
+ * Files visitors sent with quote requests (PDF, JPG or PNG). Download only; deleted with their request.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "quote-attachments".
+ */
+export interface QuoteAttachment {
+  id: number;
+  /**
+   * The name the visitor sent, sanitised. The file itself is stored under a random server-made name.
+   */
+  originalName: string;
+  createdAt: string;
+  updatedAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -864,6 +892,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'quote-requests';
         value: number | QuoteRequest;
+      } | null)
+    | ({
+        relationTo: 'quote-attachments';
+        value: number | QuoteAttachment;
       } | null)
     | ({
         relationTo: 'quote-rate-limits';
@@ -1174,6 +1206,7 @@ export interface QuoteRequestsSelect<T extends boolean = true> {
   projectLocation?: T;
   preferredContact?: T;
   message?: T;
+  attachments?: T;
   locale?: T;
   sourcePage?: T;
   consent?: T;
@@ -1187,6 +1220,22 @@ export interface QuoteRequestsSelect<T extends boolean = true> {
   userAgent?: T;
   createdAt?: T;
   updatedAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "quote-attachments_select".
+ */
+export interface QuoteAttachmentsSelect<T extends boolean = true> {
+  originalName?: T;
+  createdAt?: T;
+  updatedAt?: T;
+  url?: T;
+  thumbnailURL?: T;
+  filename?: T;
+  mimeType?: T;
+  filesize?: T;
+  width?: T;
+  height?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

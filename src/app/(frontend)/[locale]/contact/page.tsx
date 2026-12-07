@@ -28,7 +28,8 @@ import {
 import gridStyles from '@/styles/grid.module.css'
 
 import { canServeArabicLocaleForCurrentRequest, enforceArabicEnabledOrRedirect } from '../layout'
-import { startQuoteFormAction, submitQuoteRequestAction } from './actions'
+import { startQuoteFormAction } from './actions'
+import { QUOTE_FORM_ENDPOINT } from './quote-form-request'
 import styles from './page.module.css'
 import {
   buildQuoteSourcePage,
@@ -632,7 +633,7 @@ export default async function LocaleContactPage({
                     ? { servicesNeeded: prefillServicesNeeded }
                     : undefined
                 }
-                onSubmitAction={submitQuoteRequestAction}
+                submitEndpoint={QUOTE_FORM_ENDPOINT}
                 onStartAction={startQuoteFormAction}
               />
             </div>

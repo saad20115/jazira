@@ -17,6 +17,7 @@ import { MetaDescriptionComponent as MetaDescriptionComponent_a8a977ebc872c5d5ea
 import { PreviewComponent as PreviewComponent_a8a977ebc872c5d5ea7ee689724c0860 } from '@payloadcms/plugin-seo/client'
 import { QuotePhoneCell as QuotePhoneCell_8eaaf1fa3a16f0dec248098d1e7f3af5 } from '../../../components/admin/QuotePhone'
 import { QuotePhoneField as QuotePhoneField_8eaaf1fa3a16f0dec248098d1e7f3af5 } from '../../../components/admin/QuotePhone'
+import { QuoteAttachmentNamesField as QuoteAttachmentNamesField_4fde641282c95fb72f070f8e65334d84 } from '../../../collections/admin/QuoteAttachmentNamesField'
 import { QuoteStatusPillCell as QuoteStatusPillCell_001d2763ef747d84acdcc781a226c8d4 } from '../../../components/admin/QuoteStatusPillCell'
 import { EmailStatusPillCell as EmailStatusPillCell_f502a048fcd3d644beb1be6f6358dc46 } from '../../../components/admin/EmailStatusPillCell'
 import { ResendNotificationButton as ResendNotificationButton_5d368ea4088bd79e9b3dce8068d2c2fe } from '../../../components/admin/ResendNotificationButton'
@@ -49,6 +50,7 @@ export const importMap = {
   "@payloadcms/plugin-seo/client#PreviewComponent": PreviewComponent_a8a977ebc872c5d5ea7ee689724c0860,
   "/components/admin/QuotePhone#QuotePhoneCell": QuotePhoneCell_8eaaf1fa3a16f0dec248098d1e7f3af5,
   "/components/admin/QuotePhone#QuotePhoneField": QuotePhoneField_8eaaf1fa3a16f0dec248098d1e7f3af5,
+  "/collections/admin/QuoteAttachmentNamesField#QuoteAttachmentNamesField": QuoteAttachmentNamesField_4fde641282c95fb72f070f8e65334d84,
   "/components/admin/QuoteStatusPillCell#QuoteStatusPillCell": QuoteStatusPillCell_001d2763ef747d84acdcc781a226c8d4,
   "/components/admin/EmailStatusPillCell#EmailStatusPillCell": EmailStatusPillCell_f502a048fcd3d644beb1be6f6358dc46,
   "/components/admin/ResendNotificationButton#ResendNotificationButton": ResendNotificationButton_5d368ea4088bd79e9b3dce8068d2c2fe,

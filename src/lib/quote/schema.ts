@@ -219,7 +219,6 @@ export const quoteStep1Schema = z.object({
   projectLocation: z.enum(QUOTE_PROJECT_LOCATION_VALUES, {
     error: 'يرجى اختيار موقع المشروع. / Please select a project location.',
   }),
-  attachmentFileName: z.string().trim().max(240).optional().default(''),
 })
 export type QuoteStep1Input = z.infer<typeof quoteStep1Schema>
 
@@ -298,3 +297,215 @@ export type QuoteFieldErrorKey =
   | 'preferredContact'
   | 'message'
   | 'consent'
+
+// ============================================================================
+// P5-T4 — quote form attachments (owner limits 2026-12-01: PDF, JPG, PNG; 3 files; 10 MB each)
+//
+// The browser form and the server read the same limits and the same content check, so the form
+// refuses what the server would refuse. The server is the authority: it repeats every check.
+// ============================================================================
+
+export const QUOTE_ATTACHMENT_MAX_FILES = 3
+export const QUOTE_ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024
+
+export const QUOTE_ATTACHMENT_MIME_TYPES = ['application/pdf', 'image/jpeg', 'image/png'] as const
+export type QuoteAttachmentMimeType = (typeof QUOTE_ATTACHMENT_MIME_TYPES)[number]
+
+/** The file-name extensions each type may carry. A stored file gets the first one. */
+export const QUOTE_ATTACHMENT_EXTENSIONS: Readonly<
+  Record<QuoteAttachmentMimeType, readonly [string, ...string[]]>
+> = {
+  'application/pdf': ['pdf'],
+  'image/jpeg': ['jpg', 'jpeg'],
+  'image/png': ['png'],
+}
+
+/** The file picker's `accept` list: the same three types, by extension and by MIME type. */
+export const QUOTE_ATTACHMENT_ACCEPT = [
+  ...Object.values(QUOTE_ATTACHMENT_EXTENSIONS).flatMap((extensions) =>
+    extensions.map((extension) => `.${extension}`),
+  ),
+  ...QUOTE_ATTACHMENT_MIME_TYPES,
+].join(',')
+
+/** How many bytes from the start of a file the type check reads. */
+export const QUOTE_ATTACHMENT_SIGNATURE_BYTES = 8
+
+/**
+ * How many bytes from the end of a PDF the integrity check reads. It matches Payload 3.91's own
+ * `validatePDF` (`payload/dist/utilities/validatePDF.js`), which the upload runs on every PDF:
+ * the last 1024 bytes (or the whole file, if shorter) must contain `xref` and `%%EOF`.
+ */
+export const QUOTE_ATTACHMENT_PDF_TAIL_BYTES = 1024
+
+/** The last bytes of a file, as the PDF integrity check reads them. */
+export function quoteAttachmentTail(data: Uint8Array): Uint8Array {
+  return data.subarray(Math.max(0, data.length - QUOTE_ATTACHMENT_PDF_TAIL_BYTES))
+}
+
+function includesAscii(bytes: Uint8Array, text: string): boolean {
+  const needle = Array.from(text, (char) => char.charCodeAt(0))
+  for (let start = 0; start + needle.length <= bytes.length; start += 1) {
+    if (needle.every((byte, offset) => bytes[start + offset] === byte)) return true
+  }
+  return false
+}
+
+/**
+ * V-P5T4-2: the same PDF check Payload runs at upload, on the file's last bytes (see
+ * `QUOTE_ATTACHMENT_PDF_TAIL_BYTES`). Run before anything is stored, so a damaged PDF gets the
+ * attachments message, in the browser and from the server, instead of failing inside the save.
+ */
+export function isIntactQuotePdfTail(tail: Uint8Array): boolean {
+  const end = tail.subarray(Math.max(0, tail.length - QUOTE_ATTACHMENT_PDF_TAIL_BYTES))
+  return includesAscii(end, '%%EOF') && includesAscii(end, 'xref')
+}
+
+/**
+ * The largest quote submission body the server reads: three files at the limit, plus room for the
+ * multipart framing and the form's text fields. Anything longer is refused before it is parsed.
+ */
+export const QUOTE_SUBMISSION_MAX_BODY_BYTES =
+  QUOTE_ATTACHMENT_MAX_FILES * QUOTE_ATTACHMENT_MAX_BYTES + 256 * 1024
+
+/** The longest original file name kept for display (stem shortened, extension kept). */
+export const QUOTE_ATTACHMENT_DISPLAY_NAME_MAX_LENGTH = 120
+
+/**
+ * Item 4. A stored file name is always made by the server: `quote-`, 128 random bits, and the
+ * canonical extension of the type found in the content. The visitor's own name never reaches the
+ * disk; it is kept only as a sanitised display name. (Web Crypto, available in Node and browsers,
+ * keeps this module dependency-free; only the server calls it.)
+ */
+export const QUOTE_ATTACHMENT_STORED_NAME_PATTERN = /^quote-[0-9a-f]{32}\.(?:pdf|jpg|png)$/
+
+export function generateQuoteAttachmentStoredName(mimeType: QuoteAttachmentMimeType): string {
+  const random = Array.from(globalThis.crypto.getRandomValues(new Uint8Array(16)), (byte) =>
+    byte.toString(16).padStart(2, '0'),
+  ).join('')
+  return `quote-${random}.${QUOTE_ATTACHMENT_EXTENSIONS[mimeType][0]}`
+}
+
+export function isQuoteAttachmentStoredName(
+  name: unknown,
+  mimeType: QuoteAttachmentMimeType,
+): boolean {
+  return (
+    typeof name === 'string' &&
+    QUOTE_ATTACHMENT_STORED_NAME_PATTERN.test(name) &&
+    name.endsWith(`.${QUOTE_ATTACHMENT_EXTENSIONS[mimeType][0]}`)
+  )
+}
+
+function startsWithBytes(header: Uint8Array, signature: readonly number[]): boolean {
+  return (
+    header.length >= signature.length && signature.every((byte, index) => header[index] === byte)
+  )
+}
+
+/**
+ * The file's type from its first bytes (I5), never from its name or the browser's MIME type:
+ * `%PDF-` for PDF, `FF D8 FF` for JPEG, the 8-byte PNG signature for PNG. Anything else (HTML,
+ * SVG, an empty file, another format) is null.
+ */
+export function detectQuoteAttachmentType(header: Uint8Array): QuoteAttachmentMimeType | null {
+  if (startsWithBytes(header, [0x25, 0x50, 0x44, 0x46, 0x2d])) return 'application/pdf'
+  if (startsWithBytes(header, [0xff, 0xd8, 0xff])) return 'image/jpeg'
+  if (startsWithBytes(header, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return 'image/png'
+  return null
+}
+
+/** The lower-case extension of the last path segment of a file name; '' when there is none. */
+export function quoteAttachmentExtension(fileName: string): string {
+  const base = fileName.slice(Math.max(fileName.lastIndexOf('/'), fileName.lastIndexOf('\\')) + 1)
+  const dot = base.lastIndexOf('.')
+  return dot > 0 && dot < base.length - 1 ? base.slice(dot + 1).toLowerCase() : ''
+}
+
+export type QuoteAttachmentProblem = 'empty' | 'tooLarge' | 'type' | 'damaged'
+
+export type QuoteAttachmentCheck =
+  { ok: true; mimeType: QuoteAttachmentMimeType } | { ok: false; problem: QuoteAttachmentProblem }
+
+/**
+ * One file against the owner limits: not empty, at most 10 MB, and content and extension of the
+ * same allowed type. A file with no extension, an HTML file renamed `.pdf` or `.jpg`, an SVG
+ * renamed `.png`, or a real PNG renamed `.pdf` is refused. A PDF must also pass Payload's own PDF
+ * check (`isIntactQuotePdfTail`, on `tail`, the file's last bytes), or it is `damaged`.
+ */
+export function checkQuoteAttachment(file: {
+  name: string
+  size: number
+  header: Uint8Array
+  tail: Uint8Array
+}): QuoteAttachmentCheck {
+  if (!Number.isFinite(file.size) || file.size <= 0) return { ok: false, problem: 'empty' }
+  if (file.size > QUOTE_ATTACHMENT_MAX_BYTES) return { ok: false, problem: 'tooLarge' }
+  const mimeType = detectQuoteAttachmentType(file.header)
+  if (!mimeType) return { ok: false, problem: 'type' }
+  if (!QUOTE_ATTACHMENT_EXTENSIONS[mimeType].includes(quoteAttachmentExtension(file.name))) {
+    return { ok: false, problem: 'type' }
+  }
+  if (mimeType === 'application/pdf' && !isIntactQuotePdfTail(file.tail)) {
+    return { ok: false, problem: 'damaged' }
+  }
+  return { ok: true, mimeType }
+}
+
+/**
+ * V-P5T4-2: thrown by the save when the upload itself refuses a file (Payload's `ValidationError`
+ * on a quote attachment), so the handler answers with the attachments message, not "try again".
+ * Pure (no Payload import), so the handler and its tests can recognise it without a database.
+ */
+export class QuoteAttachmentRejectedError extends Error {
+  constructor(options?: ErrorOptions) {
+    super('quote request: an attachment was refused by the upload', options)
+    this.name = 'QuoteAttachmentRejectedError'
+  }
+}
+
+/**
+ * Characters never kept in a display name: C0 and C1 controls, and the invisible format
+ * characters (zero-width, line/paragraph separators, bidi embeddings, overrides and isolates,
+ * the Arabic letter mark, the BOM) that can make `cod.exe` read as `exe.doc`.
+ */
+const DISPLAY_NAME_INVISIBLE_CHARS =
+  /[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g
+/** Half of a surrogate pair with no partner: not a character, dropped. */
+const DISPLAY_NAME_LONE_SURROGATES =
+  /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g
+/** Characters that have a meaning in paths or shells; each becomes `_`. */
+const DISPLAY_NAME_RESERVED_CHARS = /[<>:"|?*]/g
+
+/**
+ * The visitor's file name as staff see it (P5-T4 item 4): no path parts, no control or invisible
+ * format characters, no path or shell punctuation, at most 120 characters with the extension
+ * kept. This name is only displayed; the file is stored under a random server-made name.
+ */
+export function sanitizeQuoteAttachmentDisplayName(
+  rawName: string,
+  mimeType: QuoteAttachmentMimeType,
+): string {
+  const base = rawName.slice(Math.max(rawName.lastIndexOf('/'), rawName.lastIndexOf('\\')) + 1)
+  const cleaned = base
+    .replace(DISPLAY_NAME_LONE_SURROGATES, '')
+    .normalize('NFC')
+    .replace(DISPLAY_NAME_INVISIBLE_CHARS, '')
+    .replace(DISPLAY_NAME_RESERVED_CHARS, '_')
+    .replace(/\s+/g, ' ')
+    .trim()
+  const dot = cleaned.lastIndexOf('.')
+  const givenExtension = dot >= 0 ? cleaned.slice(dot + 1).toLowerCase() : ''
+  const keepsExtension = QUOTE_ATTACHMENT_EXTENSIONS[mimeType].includes(givenExtension)
+  const extension = keepsExtension ? givenExtension : QUOTE_ATTACHMENT_EXTENSIONS[mimeType][0]
+  // Leading dots would make a hidden file name; they go after the extension is split off.
+  const rawStem = (keepsExtension ? cleaned.slice(0, dot) : cleaned).replace(/^[.\s]+/, '')
+  // The cap counts UTF-16 units, as the stored field's `maxLength` does; whole code points only.
+  const maxStem = QUOTE_ATTACHMENT_DISPLAY_NAME_MAX_LENGTH - extension.length - 1
+  let stem = ''
+  for (const codePoint of rawStem) {
+    if (stem.length + codePoint.length > maxStem) break
+    stem += codePoint
+  }
+  return `${stem.trim() || 'attachment'}.${extension}`
+}

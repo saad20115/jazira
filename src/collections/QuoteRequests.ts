@@ -1,5 +1,6 @@
 import {
   ValidationError,
+  type CollectionAfterDeleteHook,
   type CollectionBeforeValidateHook,
   type CollectionConfig,
   type FieldAccess,
@@ -21,6 +22,7 @@ import {
   isValidKsaOrInternationalPhone,
   KSA_LOCAL_PHONE_CHARS_REGEX,
   normalizeQuotePhone,
+  QUOTE_ATTACHMENT_MAX_FILES,
   QUOTE_PHONE_ERROR_MESSAGE,
   QUOTE_PREFERRED_CONTACT_VALUES,
   QUOTE_PROJECT_LOCATION_VALUES,
@@ -30,6 +32,7 @@ import {
   quotePhoneSchema,
 } from '../lib/quote/schema'
 import { withImmutableCreatedAt } from './_shared/immutableTimestamps'
+import { QUOTE_ATTACHMENTS_SLUG } from './QuoteAttachments'
 import { quoteRequestEndpoints } from './quoteRequestEndpoints'
 
 export {
@@ -361,6 +364,48 @@ const validateQuoteRequestBeforeValidate: CollectionBeforeValidateHook = async (
   return mutable
 }
 
+/** The attachment IDs of a request, whether the relation came back as IDs or as documents. */
+export function quoteAttachmentIdsOf(value: unknown): number[] {
+  if (!Array.isArray(value)) {
+    return []
+  }
+  const ids: number[] = []
+  for (const item of value) {
+    const id = extractRelationshipId(item)
+    if (typeof id === 'number' && !ids.includes(id)) {
+      ids.push(id)
+    }
+  }
+  return ids
+}
+
+/**
+ * P5-T4 item 6. A deleted request takes its attachments with it, rows and files on disk. An
+ * admin's delete and the retention job's bulk delete both run this hook, inside the delete's own
+ * transaction, so if the attachments cannot be deleted the request is not deleted either.
+ */
+export const deleteQuoteRequestAttachmentsAfterDelete: CollectionAfterDeleteHook = async ({
+  doc,
+  req,
+}) => {
+  const ids = quoteAttachmentIdsOf((doc as { attachments?: unknown } | null)?.attachments)
+  if (ids.length === 0) {
+    return
+  }
+  const removed = await req.payload.delete({
+    collection: QUOTE_ATTACHMENTS_SLUG,
+    where: { id: { in: ids } },
+    depth: 0,
+    // The request's deletion was already authorised (admin, or the retention job); its files
+    // follow it whoever started it.
+    overrideAccess: true,
+    req,
+  })
+  if (removed.errors.length > 0) {
+    throw new Error('quote request attachments could not be deleted')
+  }
+}
+
 export const QuoteRequests: CollectionConfig = withImmutableCreatedAt({
   slug: 'quote-requests',
   labels: {
@@ -410,6 +455,7 @@ export const QuoteRequests: CollectionConfig = withImmutableCreatedAt({
   },
   hooks: {
     beforeValidate: [validateQuoteRequestBeforeValidate],
+    afterDelete: [deleteQuoteRequestAttachmentsAfterDelete],
   },
   // P5-T2: admin-only resend of a failed notification and the CSV export (see the file).
   endpoints: quoteRequestEndpoints,
@@ -558,6 +604,44 @@ export const QuoteRequests: CollectionConfig = withImmutableCreatedAt({
       access: readOnlyFieldAccess,
       admin: {
         readOnly: true,
+      },
+    },
+    // P5-T4 item 1: files sent with the form, stored privately in `quote-attachments`. Written
+    // only by the quote handler (Local API, after its own checks); read-only for everyone.
+    {
+      name: 'attachments',
+      type: 'upload',
+      relationTo: QUOTE_ATTACHMENTS_SLUG,
+      hasMany: true,
+      maxRows: QUOTE_ATTACHMENT_MAX_FILES,
+      label: {
+        ar: 'المرفقات',
+        en: 'Attachments',
+      },
+      access: readOnlyFieldAccess,
+      admin: {
+        readOnly: true,
+        description: {
+          ar: 'ملفات PDF أو JPG أو PNG أرسلها الزائر (حتى 3). للتنزيل فقط؛ تُحذف مع الطلب.',
+          en: 'PDF, JPG or PNG files the visitor sent (up to 3). Download only; deleted with the request.',
+        },
+      },
+    },
+    // V-P5T4-3: the upload field above shows the random stored names; this read-only list shows
+    // the same files, in the same order, by their sanitised original names. A UI field stores
+    // nothing.
+    {
+      name: 'attachmentNames',
+      type: 'ui',
+      label: {
+        ar: 'أسماء الملفات المرفقة',
+        en: 'Attached file names',
+      },
+      admin: {
+        disableListColumn: true,
+        components: {
+          Field: '/collections/admin/QuoteAttachmentNamesField#QuoteAttachmentNamesField',
+        },
       },
     },
     {
