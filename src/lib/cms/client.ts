@@ -223,9 +223,37 @@ export function getFallbackLocale(locale: SupportedCmsLocale): SupportedCmsLocal
   return locale === 'ar' ? 'en' : false
 }
 
+/** The options `withCmsCache` passes to the cache: the bounded lifetime and the revalidate tags. */
+export interface CmsCacheOptions {
+  revalidate: number
+  tags: string[]
+}
+
+/** A data cache with the call shape of Next's `unstable_cache`. */
+export type CmsCacheImplementation = (
+  fn: () => Promise<unknown>,
+  keyParts: string[],
+  options: CmsCacheOptions,
+) => () => Promise<unknown>
+
+const nextDataCache: CmsCacheImplementation = (fn, keyParts, options) =>
+  unstable_cache(fn, keyParts, options)
+
+let activeCmsCache: CmsCacheImplementation = nextDataCache
+
+/**
+ * Audit C-08: the only way to read the CMS without Next's data cache is to inject a cache here.
+ * Runtimes outside a Next server (Vitest unit and integration tests) inject a pass-through; the
+ * application never calls this. `null` restores Next's `unstable_cache`.
+ */
+export function setCmsCacheImplementation(implementation: CmsCacheImplementation | null): void {
+  activeCmsCache = implementation ?? nextDataCache
+}
+
 /**
  * Wraps an async CMS fetcher in Next.js `unstable_cache` with the provided cache key and tags.
- * Falls back to direct execution outside the Next.js incremental cache runtime (e.g. unit/integration tests).
+ * Every error from the cache is re-thrown (audit C-08): a misuse such as reading `headers()` inside
+ * the cached function must fail loudly, never turn into an uncached database read.
  */
 export function withCmsCache<TResult>(
   fn: () => Promise<TResult>,
@@ -233,21 +261,10 @@ export function withCmsCache<TResult>(
   tags: string[],
 ): () => Promise<TResult> {
   // P10-2: scoped to the database it reads from, with a bounded lifetime (see ./cacheScope.ts).
-  const cachedFn = unstable_cache(fn, [cmsCacheScope(env.DATABASE_URL), ...keyParts], {
+  return activeCmsCache(fn, [cmsCacheScope(env.DATABASE_URL), ...keyParts], {
     revalidate: CMS_CACHE_MAX_AGE_SECONDS,
     tags,
-  })
-  return async () => {
-    try {
-      return await cachedFn()
-    } catch (error) {
-      const msg = error instanceof Error ? error.message : String(error)
-      if (msg.includes('incrementalCache missing') || msg.includes('unstable_cache')) {
-        return fn()
-      }
-      throw error
-    }
-  }
+  }) as () => Promise<TResult>
 }
 
 /**
