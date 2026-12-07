@@ -122,6 +122,8 @@ export interface UiDictionary {
     scrollToExplore: string
     interactive3dBadge: string
     relatedProjectsHeading: string
+    pauseHeroVideo: string
+    playHeroVideo: string
   }
   actions: {
     learnMore: string
@@ -519,6 +521,8 @@ export const arDictionary = {
     scrollToExplore: 'مرر للاستكشاف',
     interactive3dBadge: 'نموذج ثلاثي الأبعاد · العرض المباشر متاح',
     relatedProjectsHeading: 'مشاريع ذات صلة',
+    pauseHeroVideo: 'إيقاف فيديو الخلفية مؤقتًا',
+    playHeroVideo: 'تشغيل فيديو الخلفية',
   },
   actions: {
     learnMore: 'اعرف المزيد',

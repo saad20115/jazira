@@ -6,6 +6,7 @@ import type React from 'react'
 import { Button } from '@/components/Button'
 import { CspSafeImage, DraftImageBypassProvider } from '@/components/CspSafeImage'
 import { Eyebrow } from '@/components/Eyebrow'
+import { HeroBackgroundVideo } from '@/components/HeroBackgroundVideo'
 import { HomeScrollHintButton } from '@/components/HomeScrollHintButton'
 import { CountUp } from '@/components/CountUp'
 import { CornerBracketIcon } from '@/components/icons'
@@ -494,31 +495,36 @@ export default async function LocaleHomePage({
               data-theme="dark"
               id="hero"
             >
-              <div aria-hidden="true" className={styles.heroMediaLayer}>
-                {heroBgVideoUrl ? (
-                  <video
-                    autoPlay
-                    className={styles.heroBgMedia}
-                    loop
-                    muted
-                    playsInline
-                    src={heroBgVideoUrl}
-                  />
-                ) : heroBgImage ? (
-                  <CspSafeImage
-                    alt=""
-                    className={styles.heroBgMedia}
-                    fetchPriority="high"
-                    height={heroBgImage.height ?? 864}
-                    loading="eager"
-                    sizes="100vw"
-                    src={heroBgImage.url}
-                    width={heroBgImage.width ?? 1440}
-                  />
-                ) : null}
-                <div className={styles.heroOverlay} />
-                <div className={styles.heroGoldGlow} />
-              </div>
+              {heroBgVideoUrl ? (
+                <HeroBackgroundVideo
+                  controlClassName={styles.heroVideoToggle}
+                  layerClassName={styles.heroMediaLayer}
+                  locale={locale}
+                  poster={heroBgImage?.url}
+                  src={heroBgVideoUrl}
+                  videoClassName={styles.heroBgMedia}
+                >
+                  <div className={styles.heroOverlay} />
+                  <div className={styles.heroGoldGlow} />
+                </HeroBackgroundVideo>
+              ) : (
+                <div aria-hidden="true" className={styles.heroMediaLayer}>
+                  {heroBgImage ? (
+                    <CspSafeImage
+                      alt=""
+                      className={styles.heroBgMedia}
+                      fetchPriority="high"
+                      height={heroBgImage.height ?? 864}
+                      loading="eager"
+                      sizes="100vw"
+                      src={heroBgImage.url}
+                      width={heroBgImage.width ?? 1440}
+                    />
+                  ) : null}
+                  <div className={styles.heroOverlay} />
+                  <div className={styles.heroGoldGlow} />
+                </div>
+              )}
 
               <div className={styles.heroContent}>
                 {heroEyebrow ? (

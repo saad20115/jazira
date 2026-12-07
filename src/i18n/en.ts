@@ -116,6 +116,8 @@ export const enDictionary = {
     scrollToExplore: 'Scroll to explore',
     interactive3dBadge: '3D MODEL · LIVE VERSION AVAILABLE',
     relatedProjectsHeading: 'Related projects',
+    pauseHeroVideo: 'Pause background video',
+    playHeroVideo: 'Play background video',
   },
   actions: {
     learnMore: 'Learn More',

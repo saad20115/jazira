@@ -74,6 +74,39 @@
   display: block;
 }
 
+/* Audit C-10 (WCAG 2.2.2): pause/play control of the hero background video. Rendered only when the
+   hero has a video, so pages without one are unchanged. */
+.heroVideoToggle {
+  position: absolute;
+  inset-block-end: var(--space-24);
+  inset-inline-end: var(--container-gutter);
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 44px;
+  block-size: 44px;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid var(--glass-border-white-8);
+  background-color: var(--navy-950);
+  color: var(--white);
+  cursor: pointer;
+  box-sizing: border-box;
+  transition:
+    background-color 200ms ease,
+    color 200ms ease;
+}
+
+.heroVideoToggle:hover {
+  background-color: var(--gold-500);
+  color: var(--navy-950);
+}
+
+.heroVideoToggle:focus-visible {
+  outline: 2px solid var(--gold-300);
+  outline-offset: 4px;
+}
+
 .heroOverlay {
   position: absolute;
   inset: 0;
