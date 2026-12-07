@@ -1,5 +1,7 @@
 import 'server-only'
 
+import { cache } from 'react'
+
 import type { SupportedLocale } from '@/i18n'
 import type {
   AboutPage,
@@ -17,7 +19,9 @@ import {
   buildGlobalTags,
   cmsFindGlobal,
   getFallbackLocale,
-  resolvePublicDraftFlag,
+  PUBLISHED_DRAFT_CONTEXT,
+  type PublicDraftContext,
+  resolvePublicDraftContext,
   withCmsCache,
 } from './client'
 
@@ -26,15 +30,19 @@ type GlobalSlug = keyof Config['globals']
 async function fetchGlobalDirect<TSlug extends GlobalSlug>(
   slug: TSlug,
   locale: SupportedLocale,
-  depth = 2,
+  depth: number,
+  draftContext: PublicDraftContext,
 ): Promise<Config['globals'][TSlug]> {
   const fallbackLocale = getFallbackLocale(locale)
-  return cmsFindGlobal({
-    slug,
-    locale,
-    fallbackLocale,
-    depth,
-  })
+  return cmsFindGlobal(
+    {
+      slug,
+      locale,
+      fallbackLocale,
+      depth,
+    },
+    draftContext,
+  )
 }
 
 async function getCachedOrDraftGlobal<TSlug extends GlobalSlug>(
@@ -43,75 +51,97 @@ async function getCachedOrDraftGlobal<TSlug extends GlobalSlug>(
   extraTags: string[] = [],
   depth = 2,
 ): Promise<Config['globals'][TSlug]> {
-  const isDraft = await resolvePublicDraftFlag()
-  if (isDraft) {
-    return fetchGlobalDirect(slug, locale, depth)
+  // Audit C-07: the draft context is resolved once per request (React `cache()`) and passed on.
+  const draftContext = await resolvePublicDraftContext()
+  if (draftContext.draft) {
+    return fetchGlobalDirect(slug, locale, depth, draftContext)
   }
 
   const tags = Array.from(
     new Set([...buildGlobalTags(slug), `global:${slug}:${locale}`, ...extraTags]),
   )
   const cachedGetter = withCmsCache(
-    () => fetchGlobalDirect(slug, locale, depth),
+    () => fetchGlobalDirect(slug, locale, depth, PUBLISHED_DRAFT_CONTEXT),
     ['cms-global', slug, locale, `depth-${String(depth)}`],
     tags,
   )
   return cachedGetter()
 }
 
-export async function getSiteSettings(locale: SupportedLocale): Promise<SiteSetting> {
+/**
+ * Audit C-07: every public getter is wrapped in React `cache()`, so one server render reads each
+ * global once however many components ask for it (layout, header, footer, metadata, page).
+ */
+
+export const getSiteSettings = cache(async function getSiteSettings(
+  locale: SupportedLocale,
+): Promise<SiteSetting> {
   return getCachedOrDraftGlobal('site-settings', locale, [], 2)
-}
+})
 
 /**
  * Reads `site-settings.arabicEnabled` through the cached, tagged `site-settings` global
  * (`global:site-settings`) so it never executes a per-request DB query and updates
  * immediately when `site-settings` is saved (`handoff/tasks/P3-T12.md` §2–§5).
  */
-export async function isArabicEnabled(): Promise<boolean> {
+export const isArabicEnabled = cache(async function isArabicEnabled(): Promise<boolean> {
   const settings = await getSiteSettings('en')
   return settings.arabicEnabled === true
-}
+})
 
-export async function getNavigation(locale: SupportedLocale): Promise<Navigation> {
+export const getNavigation = cache(async function getNavigation(
+  locale: SupportedLocale,
+): Promise<Navigation> {
   return getCachedOrDraftGlobal('navigation', locale, [], 2)
-}
+})
 
-export async function getHomePage(locale: SupportedLocale): Promise<HomePage> {
+export const getHomePage = cache(async function getHomePage(
+  locale: SupportedLocale,
+): Promise<HomePage> {
   return getCachedOrDraftGlobal(
     'home-page',
     locale,
     ['collection:services', 'collection:projects', 'collection:stats', 'collection:brands'],
     2,
   )
-}
+})
 
-export async function getServicesPage(locale: SupportedLocale): Promise<ServicesPage> {
+export const getServicesPage = cache(async function getServicesPage(
+  locale: SupportedLocale,
+): Promise<ServicesPage> {
   return getCachedOrDraftGlobal(
     'services-page',
     locale,
     ['collection:services', 'collection:materials', 'collection:brands'],
     2,
   )
-}
+})
 
-export async function getAboutPage(locale: SupportedLocale): Promise<AboutPage> {
+export const getAboutPage = cache(async function getAboutPage(
+  locale: SupportedLocale,
+): Promise<AboutPage> {
   return getCachedOrDraftGlobal('about-page', locale, ['collection:team'], 2)
-}
+})
 
-export async function getProjectsPage(locale: SupportedLocale): Promise<ProjectsPage> {
+export const getProjectsPage = cache(async function getProjectsPage(
+  locale: SupportedLocale,
+): Promise<ProjectsPage> {
   return getCachedOrDraftGlobal(
     'projects-page',
     locale,
     ['collection:projects', 'collection:stats'],
     2,
   )
-}
+})
 
-export async function getContactPage(locale: SupportedLocale): Promise<ContactPage> {
+export const getContactPage = cache(async function getContactPage(
+  locale: SupportedLocale,
+): Promise<ContactPage> {
   return getCachedOrDraftGlobal('contact-page', locale, ['collection:services'], 2)
-}
+})
 
-export async function getPrivacyPage(locale: SupportedLocale): Promise<PrivacyPage> {
+export const getPrivacyPage = cache(async function getPrivacyPage(
+  locale: SupportedLocale,
+): Promise<PrivacyPage> {
   return getCachedOrDraftGlobal('privacy-page', locale, [], 2)
-}
+})

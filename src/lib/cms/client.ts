@@ -5,6 +5,7 @@ import path from 'node:path'
 
 import { unstable_cache } from 'next/cache'
 import { draftMode, headers } from 'next/headers'
+import { cache } from 'react'
 import {
   commitTransaction,
   createLocalReq,
@@ -289,8 +290,12 @@ export interface AuthenticatedStaffPreviewUser {
 /**
  * Resolves the authenticated Payload `users` session (`admin` or `editor`) from
  * request headers when verifying `draftMode()`.
+ *
+ * Audit C-07: wrapped in React `cache()`, so inside one server render the session is looked up
+ * once per headers object (Next returns the same object for every `headers()` call of a request).
+ * Outside a render (route handlers, scripts) `cache()` does not memoise.
  */
-export async function resolveAuthenticatedStaffUser(
+export const resolveAuthenticatedStaffUser = cache(async function resolveAuthenticatedStaffUser(
   reqHeaders: Headers,
 ): Promise<AuthenticatedStaffPreviewUser | null> {
   try {
@@ -312,31 +317,68 @@ export async function resolveAuthenticatedStaffUser(
   } catch {
     return null
   }
+})
+
+/** Whether a public query reads drafts, and as which verified staff user. */
+export interface PublicDraftContext {
+  draft: boolean
+  staffUser?: AuthenticatedStaffPreviewUser
 }
+
+/** The context of every public (published-only) read. */
+export const PUBLISHED_DRAFT_CONTEXT: PublicDraftContext = Object.freeze({ draft: false })
+
+/**
+ * Draft contexts made by `resolvePublicDraftContext` itself. `cmsFind*` accept a draft context
+ * from a caller only when it is one of these, so a caller can pass the context it already
+ * resolved but can never invent `{ draft: true }` (Z6).
+ */
+const verifiedDraftContexts = new WeakSet<PublicDraftContext>()
 
 /**
  * Resolves whether Next.js `draftMode()` is active AND backed by an authenticated
  * `admin` or `editor` session (`Z2`, `Z6`, `R-6`), returning both the `draft` flag
  * and the verified staff user for `publishedOrLoggedIn` under `overrideAccess: false`.
+ *
+ * Audit C-07: wrapped in React `cache()`, so one server render resolves it once.
  */
-export async function resolvePublicDraftContext(): Promise<{
-  draft: boolean
-  staffUser?: AuthenticatedStaffPreviewUser
-}> {
-  try {
-    const dm = await draftMode()
-    if (!dm.isEnabled) {
-      return { draft: false }
+export const resolvePublicDraftContext = cache(
+  async function resolvePublicDraftContext(): Promise<PublicDraftContext> {
+    try {
+      const dm = await draftMode()
+      if (!dm.isEnabled) {
+        return PUBLISHED_DRAFT_CONTEXT
+      }
+      const reqHeaders = await headers()
+      const staffUser = await resolveAuthenticatedStaffUser(reqHeaders)
+      if (!staffUser) {
+        return PUBLISHED_DRAFT_CONTEXT
+      }
+      const context: PublicDraftContext = { draft: true, staffUser }
+      verifiedDraftContexts.add(context)
+      return context
+    } catch {
+      return PUBLISHED_DRAFT_CONTEXT
     }
-    const reqHeaders = await headers()
-    const staffUser = await resolveAuthenticatedStaffUser(reqHeaders)
-    if (!staffUser) {
-      return { draft: false }
+  },
+)
+
+/**
+ * The draft context of one `cmsFind*` call: the caller's context when it is the published one or a
+ * verified draft context, otherwise the request's own (`resolvePublicDraftContext`).
+ */
+async function resolveQueryDraftContext(
+  given: PublicDraftContext | undefined,
+): Promise<PublicDraftContext> {
+  if (given !== undefined) {
+    if (!given.draft) {
+      return PUBLISHED_DRAFT_CONTEXT
     }
-    return { draft: true, staffUser }
-  } catch {
-    return { draft: false }
+    if (verifiedDraftContexts.has(given)) {
+      return given
+    }
   }
+  return resolvePublicDraftContext()
 }
 
 /**
@@ -516,13 +558,19 @@ export function buildSafeCmsCountArgs(
  * Copies only `SAFE_CMS_QUERY_WHITELIST_KEYS`, clamps `limit <= 100`, never allows
  * `pagination: false`, sets `overrideAccess: false` unconditionally, and resolves `draft`
  * only from `draftMode()`.
+ *
+ * Audit C-07: a getter may pass the draft context it already resolved (`draftContext`), so one
+ * request does not resolve it again per query. Only the published context, or a context made by
+ * `resolvePublicDraftContext` itself, is accepted; anything else is resolved from `draftMode()`.
+ * The same applies to `cmsFindAllSmallCollection`, `cmsFindByID` and `cmsFindGlobal`.
  */
 export async function cmsFind<TSlug extends CmsCollectionSlug>(
   options: CmsFindOptions<TSlug>,
+  draftContext?: PublicDraftContext,
 ): Promise<CmsPaginatedDocs<Config['collections'][TSlug]>> {
   const [payload, { draft, staffUser }] = await Promise.all([
     getInternalPayload(),
-    resolvePublicDraftContext(),
+    resolveQueryDraftContext(draftContext),
   ])
   const safeArgs = buildSafeCmsQueryArgs(options as unknown as Record<string, unknown>, draft)
   const result = await payload.find({
@@ -564,10 +612,11 @@ export function assertSmallCollectionNotTruncated(
  */
 export async function cmsFindAllSmallCollection<TSlug extends SmallUnpaginatedCollectionSlug>(
   options: CmsFindAllSmallCollectionOptions<TSlug>,
+  draftContext?: PublicDraftContext,
 ): Promise<CmsPaginatedDocs<Config['collections'][TSlug]>> {
   const [payload, { draft, staffUser }] = await Promise.all([
     getInternalPayload(),
-    resolvePublicDraftContext(),
+    resolveQueryDraftContext(draftContext),
   ])
   const safeArgs = buildSafeCmsSmallCollectionArgs(
     options as unknown as Record<string, unknown>,
@@ -604,10 +653,11 @@ export async function cmsFindAllSmallCollection<TSlug extends SmallUnpaginatedCo
  */
 export async function cmsFindByID<TSlug extends CmsCollectionSlug>(
   options: CmsFindByIDOptions<TSlug>,
+  draftContext?: PublicDraftContext,
 ): Promise<Config['collections'][TSlug] | null> {
   const [payload, { draft, staffUser }] = await Promise.all([
     getInternalPayload(),
-    resolvePublicDraftContext(),
+    resolveQueryDraftContext(draftContext),
   ])
   const safeArgs = buildSafeCmsQueryArgs(options as unknown as Record<string, unknown>, draft)
   try {
@@ -630,10 +680,11 @@ export async function cmsFindByID<TSlug extends CmsCollectionSlug>(
  */
 export async function cmsFindGlobal<TSlug extends CmsGlobalSlug>(
   options: CmsFindGlobalOptions<TSlug>,
+  draftContext?: PublicDraftContext,
 ): Promise<Config['globals'][TSlug]> {
   const [payload, { draft, staffUser }] = await Promise.all([
     getInternalPayload(),
-    resolvePublicDraftContext(),
+    resolveQueryDraftContext(draftContext),
   ])
   const safeArgs = buildSafeCmsQueryArgs(options as unknown as Record<string, unknown>, draft)
   const doc = await payload.findGlobal({

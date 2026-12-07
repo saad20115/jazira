@@ -1,6 +1,7 @@
 import 'server-only'
 
 import type { Where } from 'payload'
+import { cache } from 'react'
 
 import type { SupportedLocale } from '@/i18n'
 import type { Brand, Material, Project, Service, Stat, Team } from '@/payload-types'
@@ -10,7 +11,9 @@ import {
   cmsFind,
   cmsFindAllSmallCollection,
   getFallbackLocale,
-  resolvePublicDraftFlag,
+  PUBLISHED_DRAFT_CONTEXT,
+  type PublicDraftContext,
+  resolvePublicDraftContext,
   withCmsCache,
 } from './client'
 
@@ -23,6 +26,7 @@ export interface GetServicesOptions {
 async function queryServicesDirect(
   locale: SupportedLocale,
   options: GetServicesOptions,
+  draftContext: PublicDraftContext,
 ): Promise<Service[]> {
   const fallbackLocale = getFallbackLocale(locale)
   const clauses: Where[] = []
@@ -38,36 +42,42 @@ async function queryServicesDirect(
     clauses.length === 1 ? clauses[0] : clauses.length > 1 ? { and: clauses } : undefined
 
   if (options.limit !== undefined) {
-    const result = await cmsFind({
+    const result = await cmsFind(
+      {
+        collection: 'services',
+        locale,
+        fallbackLocale,
+        where,
+        sort: 'order',
+        limit: options.limit,
+        depth: 2,
+      },
+      draftContext,
+    )
+    return result.docs
+  }
+
+  const result = await cmsFindAllSmallCollection(
+    {
       collection: 'services',
       locale,
       fallbackLocale,
       where,
       sort: 'order',
-      limit: options.limit,
       depth: 2,
-    })
-    return result.docs
-  }
-
-  const result = await cmsFindAllSmallCollection({
-    collection: 'services',
-    locale,
-    fallbackLocale,
-    where,
-    sort: 'order',
-    depth: 2,
-  })
+    },
+    draftContext,
+  )
   return result.docs
 }
 
-export async function getServices(
+export const getServices = cache(async function getServices(
   locale: SupportedLocale,
   options: GetServicesOptions = {},
 ): Promise<Service[]> {
-  const isDraft = await resolvePublicDraftFlag()
-  if (isDraft) {
-    return queryServicesDirect(locale, options)
+  const draftContext = await resolvePublicDraftContext()
+  if (draftContext.draft) {
+    return queryServicesDirect(locale, options, draftContext)
   }
 
   const tags = [...buildCollectionTags('services'), `collection:services:${locale}`]
@@ -78,38 +88,46 @@ export async function getServices(
     options.featuredOnly ? 'featured' : 'all',
     String(options.limit ?? 'all'),
   ]
-  const cachedGetter = withCmsCache(() => queryServicesDirect(locale, options), keyParts, tags)
+  const cachedGetter = withCmsCache(
+    () => queryServicesDirect(locale, options, PUBLISHED_DRAFT_CONTEXT),
+    keyParts,
+    tags,
+  )
   return cachedGetter()
-}
+})
 
 async function queryServiceBySlugDirect(
   locale: SupportedLocale,
   slug: string,
+  draftContext: PublicDraftContext,
 ): Promise<Service | null> {
   const fallbackLocale = getFallbackLocale(locale)
-  const result = await cmsFind({
-    collection: 'services',
-    locale,
-    fallbackLocale,
-    where: {
-      slug: { equals: slug },
+  const result = await cmsFind(
+    {
+      collection: 'services',
+      locale,
+      fallbackLocale,
+      where: {
+        slug: { equals: slug },
+      },
+      limit: 1,
+      depth: 2,
     },
-    limit: 1,
-    depth: 2,
-  })
+    draftContext,
+  )
   return result.docs[0] ?? null
 }
 
-export async function getServiceBySlug(
+export const getServiceBySlug = cache(async function getServiceBySlug(
   locale: SupportedLocale,
   slug: string,
 ): Promise<Service | null> {
   const normalizedSlug = slug.trim()
   if (!normalizedSlug) return null
 
-  const isDraft = await resolvePublicDraftFlag()
-  if (isDraft) {
-    return queryServiceBySlugDirect(locale, normalizedSlug)
+  const draftContext = await resolvePublicDraftContext()
+  if (draftContext.draft) {
+    return queryServiceBySlugDirect(locale, normalizedSlug, draftContext)
   }
 
   const tags = [
@@ -117,12 +135,12 @@ export async function getServiceBySlug(
     `collection:services:${locale}`,
   ]
   const cachedGetter = withCmsCache(
-    () => queryServiceBySlugDirect(locale, normalizedSlug),
+    () => queryServiceBySlugDirect(locale, normalizedSlug, PUBLISHED_DRAFT_CONTEXT),
     ['cms-service-by-slug', locale, normalizedSlug],
     tags,
   )
   return cachedGetter()
-}
+})
 
 export interface GetProjectsOptions {
   featuredOnly?: boolean
@@ -144,6 +162,7 @@ export interface PaginatedProjectsResult {
 async function queryProjectsDirect(
   locale: SupportedLocale,
   options: GetProjectsOptions,
+  draftContext: PublicDraftContext,
 ): Promise<PaginatedProjectsResult> {
   const fallbackLocale = getFallbackLocale(locale)
   const clauses: Where[] = []
@@ -167,16 +186,19 @@ async function queryProjectsDirect(
   const where: Where | undefined =
     clauses.length === 1 ? clauses[0] : clauses.length > 1 ? { and: clauses } : undefined
 
-  const result = await cmsFind({
-    collection: 'projects',
-    locale,
-    fallbackLocale,
-    where,
-    sort: 'order',
-    limit: options.limit ?? 24,
-    page: options.page ?? 1,
-    depth: 2,
-  })
+  const result = await cmsFind(
+    {
+      collection: 'projects',
+      locale,
+      fallbackLocale,
+      where,
+      sort: 'order',
+      limit: options.limit ?? 24,
+      page: options.page ?? 1,
+      depth: 2,
+    },
+    draftContext,
+  )
 
   return {
     docs: result.docs,
@@ -186,13 +208,13 @@ async function queryProjectsDirect(
   }
 }
 
-export async function getProjects(
+export const getProjects = cache(async function getProjects(
   locale: SupportedLocale,
   options: GetProjectsOptions = {},
 ): Promise<PaginatedProjectsResult> {
-  const isDraft = await resolvePublicDraftFlag()
-  if (isDraft) {
-    return queryProjectsDirect(locale, options)
+  const draftContext = await resolvePublicDraftContext()
+  if (draftContext.draft) {
+    return queryProjectsDirect(locale, options, draftContext)
   }
 
   const tags = [...buildCollectionTags('projects'), `collection:projects:${locale}`]
@@ -207,38 +229,46 @@ export async function getProjects(
     String(options.limit ?? 24),
     String(options.page ?? 1),
   ]
-  const cachedGetter = withCmsCache(() => queryProjectsDirect(locale, options), keyParts, tags)
+  const cachedGetter = withCmsCache(
+    () => queryProjectsDirect(locale, options, PUBLISHED_DRAFT_CONTEXT),
+    keyParts,
+    tags,
+  )
   return cachedGetter()
-}
+})
 
 async function queryProjectBySlugDirect(
   locale: SupportedLocale,
   slug: string,
+  draftContext: PublicDraftContext,
 ): Promise<Project | null> {
   const fallbackLocale = getFallbackLocale(locale)
-  const result = await cmsFind({
-    collection: 'projects',
-    locale,
-    fallbackLocale,
-    where: {
-      slug: { equals: slug },
+  const result = await cmsFind(
+    {
+      collection: 'projects',
+      locale,
+      fallbackLocale,
+      where: {
+        slug: { equals: slug },
+      },
+      limit: 1,
+      depth: 2,
     },
-    limit: 1,
-    depth: 2,
-  })
+    draftContext,
+  )
   return result.docs[0] ?? null
 }
 
-export async function getProjectBySlug(
+export const getProjectBySlug = cache(async function getProjectBySlug(
   locale: SupportedLocale,
   slug: string,
 ): Promise<Project | null> {
   const normalizedSlug = slug.trim()
   if (!normalizedSlug) return null
 
-  const isDraft = await resolvePublicDraftFlag()
-  if (isDraft) {
-    return queryProjectBySlugDirect(locale, normalizedSlug)
+  const draftContext = await resolvePublicDraftContext()
+  if (draftContext.draft) {
+    return queryProjectBySlugDirect(locale, normalizedSlug, draftContext)
   }
 
   const tags = [
@@ -246,12 +276,12 @@ export async function getProjectBySlug(
     `collection:projects:${locale}`,
   ]
   const cachedGetter = withCmsCache(
-    () => queryProjectBySlugDirect(locale, normalizedSlug),
+    () => queryProjectBySlugDirect(locale, normalizedSlug, PUBLISHED_DRAFT_CONTEXT),
     ['cms-project-by-slug', locale, normalizedSlug],
     tags,
   )
   return cachedGetter()
-}
+})
 
 export interface ProjectCategoryCounts {
   all: number
@@ -271,6 +301,7 @@ export interface GetProjectCategoryCountsOptions {
 async function queryProjectCategoryCountsDirect(
   locale: SupportedLocale,
   options: GetProjectCategoryCountsOptions,
+  draftContext: PublicDraftContext,
 ): Promise<ProjectCategoryCounts> {
   const fallbackLocale = getFallbackLocale(locale)
   const clauses: Where[] = []
@@ -286,16 +317,19 @@ async function queryProjectCategoryCountsDirect(
   const where: Where | undefined =
     clauses.length === 1 ? clauses[0] : clauses.length > 1 ? { and: clauses } : undefined
 
-  const result = await cmsFind({
-    collection: 'projects',
-    locale,
-    fallbackLocale,
-    where,
-    sort: 'order',
-    limit: 100,
-    page: 1,
-    depth: 0,
-  })
+  const result = await cmsFind(
+    {
+      collection: 'projects',
+      locale,
+      fallbackLocale,
+      where,
+      sort: 'order',
+      limit: 100,
+      page: 1,
+      depth: 0,
+    },
+    draftContext,
+  )
 
   const counts: ProjectCategoryCounts = {
     all: result.totalDocs,
@@ -315,13 +349,13 @@ async function queryProjectCategoryCountsDirect(
   return counts
 }
 
-export async function getProjectCategoryCounts(
+export const getProjectCategoryCounts = cache(async function getProjectCategoryCounts(
   locale: SupportedLocale,
   options: GetProjectCategoryCountsOptions = {},
 ): Promise<ProjectCategoryCounts> {
-  const isDraft = await resolvePublicDraftFlag()
-  if (isDraft) {
-    return queryProjectCategoryCountsDirect(locale, options)
+  const draftContext = await resolvePublicDraftContext()
+  if (draftContext.draft) {
+    return queryProjectCategoryCountsDirect(locale, options, draftContext)
   }
 
   const tags = [...buildCollectionTags('projects'), `collection:projects:${locale}`]
@@ -333,136 +367,158 @@ export async function getProjectCategoryCounts(
     options.requireCoverImage ? 'with-cover' : 'any-cover',
   ]
   const cachedGetter = withCmsCache(
-    () => queryProjectCategoryCountsDirect(locale, options),
+    () => queryProjectCategoryCountsDirect(locale, options, PUBLISHED_DRAFT_CONTEXT),
     keyParts,
     tags,
   )
   return cachedGetter()
-}
+})
 
 async function queryRelatedProjectsDirect(
   locale: SupportedLocale,
   category: Project['category'],
   excludeSlug: string,
   limit: number,
+  draftContext: PublicDraftContext,
 ): Promise<Project[]> {
   const fallbackLocale = getFallbackLocale(locale)
-  const result = await cmsFind({
-    collection: 'projects',
-    locale,
-    fallbackLocale,
-    where: {
-      and: [
-        { category: { equals: category } },
-        { slug: { not_equals: excludeSlug } },
-        { coverImage: { exists: true } },
-      ],
+  const result = await cmsFind(
+    {
+      collection: 'projects',
+      locale,
+      fallbackLocale,
+      where: {
+        and: [
+          { category: { equals: category } },
+          { slug: { not_equals: excludeSlug } },
+          { coverImage: { exists: true } },
+        ],
+      },
+      sort: 'order',
+      limit,
+      page: 1,
+      depth: 2,
     },
-    sort: 'order',
-    limit,
-    page: 1,
-    depth: 2,
-  })
+    draftContext,
+  )
   return result.docs
 }
 
-export async function getRelatedProjects(
+export const getRelatedProjects = cache(async function getRelatedProjects(
   locale: SupportedLocale,
   category: Project['category'],
   excludeSlug: string,
   limit = 3,
 ): Promise<Project[]> {
   const normalizedSlug = excludeSlug.trim()
-  const isDraft = await resolvePublicDraftFlag()
-  if (isDraft) {
-    return queryRelatedProjectsDirect(locale, category, normalizedSlug, limit)
+  const draftContext = await resolvePublicDraftContext()
+  if (draftContext.draft) {
+    return queryRelatedProjectsDirect(locale, category, normalizedSlug, limit, draftContext)
   }
 
   const tags = [...buildCollectionTags('projects'), `collection:projects:${locale}`]
   const keyParts = ['cms-related-projects', locale, category, normalizedSlug, String(limit)]
   const cachedGetter = withCmsCache(
-    () => queryRelatedProjectsDirect(locale, category, normalizedSlug, limit),
+    () =>
+      queryRelatedProjectsDirect(locale, category, normalizedSlug, limit, PUBLISHED_DRAFT_CONTEXT),
     keyParts,
     tags,
   )
   return cachedGetter()
-}
+})
 
-export async function getPublishedProjectSlugs(): Promise<string[]> {
-  const fetchDirect = async (): Promise<string[]> => {
-    const result = await cmsFind({
-      collection: 'projects',
-      locale: 'en',
-      fallbackLocale: false,
-      sort: 'order',
-      limit: 100,
-      page: 1,
-      depth: 0,
-    })
+export const getPublishedProjectSlugs = cache(async function getPublishedProjectSlugs(): Promise<
+  string[]
+> {
+  const fetchDirect = async (draftContext: PublicDraftContext): Promise<string[]> => {
+    const result = await cmsFind(
+      {
+        collection: 'projects',
+        locale: 'en',
+        fallbackLocale: false,
+        sort: 'order',
+        limit: 100,
+        page: 1,
+        depth: 0,
+      },
+      draftContext,
+    )
     return result.docs
       .map((doc) => (typeof doc.slug === 'string' ? doc.slug.trim() : ''))
       .filter((s) => s.length > 0)
   }
 
   const tags = buildCollectionTags('projects')
-  const cachedGetter = withCmsCache(fetchDirect, ['cms-published-project-slugs'], tags)
+  const cachedGetter = withCmsCache(
+    () => fetchDirect(PUBLISHED_DRAFT_CONTEXT),
+    ['cms-published-project-slugs'],
+    tags,
+  )
   return cachedGetter()
-}
+})
 
 export interface GetBrandsOptions {
   marqueeOnly?: boolean
 }
 
-export async function getBrands(
+export const getBrands = cache(async function getBrands(
   locale: SupportedLocale,
   options: GetBrandsOptions = {},
 ): Promise<Brand[]> {
-  const fetchDirect = async (): Promise<Brand[]> => {
+  const fetchDirect = async (draftContext: PublicDraftContext): Promise<Brand[]> => {
     const fallbackLocale = getFallbackLocale(locale)
     const where: Where | undefined = options.marqueeOnly
       ? { showInMarquee: { equals: true } }
       : undefined
-    const result = await cmsFindAllSmallCollection({
-      collection: 'brands',
-      locale,
-      fallbackLocale,
-      where,
-      sort: 'order',
-      depth: 1,
-    })
+    const result = await cmsFindAllSmallCollection(
+      {
+        collection: 'brands',
+        locale,
+        fallbackLocale,
+        where,
+        sort: 'order',
+        depth: 1,
+      },
+      draftContext,
+    )
     return result.docs
   }
 
-  const isDraft = await resolvePublicDraftFlag()
-  if (isDraft) {
-    return fetchDirect()
+  const draftContext = await resolvePublicDraftContext()
+  if (draftContext.draft) {
+    return fetchDirect(draftContext)
   }
 
   const tags = [...buildCollectionTags('brands'), `collection:brands:${locale}`]
   const cachedGetter = withCmsCache(
-    fetchDirect,
+    () => fetchDirect(PUBLISHED_DRAFT_CONTEXT),
     ['cms-brands', locale, options.marqueeOnly ? 'marquee' : 'all'],
     tags,
   )
   return cachedGetter()
-}
+})
 
-export async function getMaterials(locale: SupportedLocale): Promise<Material[]> {
-  const fetchDirect = async (): Promise<Material[]> => {
+export const getMaterials = cache(async function getMaterials(
+  locale: SupportedLocale,
+): Promise<Material[]> {
+  const fetchDirect = async (draftContext: PublicDraftContext): Promise<Material[]> => {
     const fallbackLocale = getFallbackLocale(locale)
-    const result = await cmsFindAllSmallCollection({
-      collection: 'materials',
-      locale,
-      fallbackLocale,
-      sort: 'itemNo',
-      depth: 2,
-    })
+    const result = await cmsFindAllSmallCollection(
+      {
+        collection: 'materials',
+        locale,
+        fallbackLocale,
+        sort: 'itemNo',
+        depth: 2,
+      },
+      draftContext,
+    )
     return result.docs
   }
 
-  const isDraft = await resolvePublicDraftFlag()
-  if (isDraft) {
-    return fetchDirect()
+  const draftContext = await resolvePublicDraftContext()
+  if (draftContext.draft) {
+    return fetchDirect(draftContext)
   }
 
   const tags = [
@@ -470,43 +526,57 @@ export async function getMaterials(locale: SupportedLocale): Promise<Material[]>
     `collection:materials:${locale}`,
     'collection:brands',
   ]
-  const cachedGetter = withCmsCache(fetchDirect, ['cms-materials', locale], tags)
+  const cachedGetter = withCmsCache(
+    () => fetchDirect(PUBLISHED_DRAFT_CONTEXT),
+    ['cms-materials', locale],
+    tags,
+  )
   return cachedGetter()
-}
+})
 
-export async function getStats(locale: SupportedLocale): Promise<Stat[]> {
-  const fetchDirect = async (): Promise<Stat[]> => {
+export const getStats = cache(async function getStats(locale: SupportedLocale): Promise<Stat[]> {
+  const fetchDirect = async (draftContext: PublicDraftContext): Promise<Stat[]> => {
     const fallbackLocale = getFallbackLocale(locale)
-    const result = await cmsFindAllSmallCollection({
-      collection: 'stats',
-      locale,
-      fallbackLocale,
-      sort: 'order',
-      depth: 1,
-    })
+    const result = await cmsFindAllSmallCollection(
+      {
+        collection: 'stats',
+        locale,
+        fallbackLocale,
+        sort: 'order',
+        depth: 1,
+      },
+      draftContext,
+    )
     return result.docs
   }
 
-  const isDraft = await resolvePublicDraftFlag()
-  if (isDraft) {
-    return fetchDirect()
+  const draftContext = await resolvePublicDraftContext()
+  if (draftContext.draft) {
+    return fetchDirect(draftContext)
   }
 
   const tags = [...buildCollectionTags('stats'), `collection:stats:${locale}`]
-  const cachedGetter = withCmsCache(fetchDirect, ['cms-stats', locale], tags)
+  const cachedGetter = withCmsCache(
+    () => fetchDirect(PUBLISHED_DRAFT_CONTEXT),
+    ['cms-stats', locale],
+    tags,
+  )
   return cachedGetter()
-}
+})
 
 export interface GetTeamOptions {
   tier?: Team['tier']
   includeInactive?: boolean
 }
 
-export async function getTeamMembers(
+export const getTeamMembers = cache(async function getTeamMembers(
   locale: SupportedLocale,
   options: GetTeamOptions = {},
 ): Promise<Team[]> {
-  const fetchDirect = async (includeInactive = false): Promise<Team[]> => {
+  const fetchDirect = async (
+    draftContext: PublicDraftContext,
+    includeInactive = false,
+  ): Promise<Team[]> => {
     const fallbackLocale = getFallbackLocale(locale)
     const clauses: Where[] = includeInactive ? [] : [{ active: { equals: true } }]
     if (options.tier) {
@@ -514,27 +584,30 @@ export async function getTeamMembers(
     }
     const where: Where | undefined =
       clauses.length === 1 ? clauses[0] : clauses.length > 1 ? { and: clauses } : undefined
-    const result = await cmsFindAllSmallCollection({
-      collection: 'team',
-      locale,
-      fallbackLocale,
-      where,
-      sort: 'order',
-      depth: 1,
-    })
+    const result = await cmsFindAllSmallCollection(
+      {
+        collection: 'team',
+        locale,
+        fallbackLocale,
+        where,
+        sort: 'order',
+        depth: 1,
+      },
+      draftContext,
+    )
     return result.docs
   }
 
-  const isDraft = await resolvePublicDraftFlag()
-  if (isDraft) {
-    return fetchDirect(Boolean(options.includeInactive))
+  const draftContext = await resolvePublicDraftContext()
+  if (draftContext.draft) {
+    return fetchDirect(draftContext, Boolean(options.includeInactive))
   }
 
   const tags = [...buildCollectionTags('team'), `collection:team:${locale}`]
   const cachedGetter = withCmsCache(
-    () => fetchDirect(Boolean(options.includeInactive)),
+    () => fetchDirect(PUBLISHED_DRAFT_CONTEXT, Boolean(options.includeInactive)),
     ['cms-team', locale, options.tier ?? 'all', options.includeInactive ? 'all' : 'active'],
     tags,
   )
   return cachedGetter()
-}
+})
