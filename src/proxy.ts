@@ -5,7 +5,13 @@ import type { NextRequest } from 'next/server'
 import { NextResponse } from 'next/server'
 
 import { DEFAULT_LOCALE, isSupportedLocale, type SupportedLocale } from './i18n'
-import { buildAdminCspHeader, buildPublicCspHeader, isAdminRoutePath } from './security/csp'
+import {
+  buildAdminCspHeader,
+  buildAdminOpenCspHeader,
+  buildPublicCspHeader,
+  isAdminOpenRoutePath,
+  isAdminRoutePath,
+} from './security/csp'
 
 const COOKIE_PREFIX = 'payload'
 const ADMIN_LANG_COOKIE = `${COOKIE_PREFIX}-lng`
@@ -172,6 +178,14 @@ export function proxy(request: NextRequest): NextResponse {
       })
     }
 
+    return response
+  }
+
+  // 1b. P2-T10 §10: the e-mail's "Open in dashboard" bounce page gets its own deny-all CSP and
+  //     reaches its route handler (it has no locale prefix, so it must not be rewritten to 404).
+  if (isAdminOpenRoutePath(pathname)) {
+    const response = NextResponse.next()
+    response.headers.set('Content-Security-Policy', buildAdminOpenCspHeader())
     return response
   }
 

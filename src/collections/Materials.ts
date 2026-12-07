@@ -5,6 +5,7 @@ import {
   createRevalidateAfterChangeHook,
   createRevalidateAfterDeleteHook,
 } from '../hooks/revalidate'
+import { nextNumberBeforeDuplicate } from './_shared/duplicateUnique'
 import { withImmutableCreatedAt } from './_shared/immutableTimestamps'
 
 function extractNumericBrandId(entry: unknown): number | null {
@@ -31,28 +32,28 @@ export const MATERIAL_SYSTEM_OPTIONS = [
   {
     value: 'electrical',
     label: {
-      ar: 'الأنظمة الكهربائية (Electrical)',
+      ar: 'الأنظمة الكهربائية',
       en: 'Electrical',
     },
   },
   {
     value: 'mechanical',
     label: {
-      ar: 'الأنظمة الميكانيكية (Mechanical)',
+      ar: 'الأنظمة الميكانيكية',
       en: 'Mechanical',
     },
   },
   {
     value: 'structural',
     label: {
-      ar: 'الأعمال الإنشائية (Structural)',
+      ar: 'الأعمال الإنشائية',
       en: 'Structural',
     },
   },
   {
     value: 'architectural',
     label: {
-      ar: 'الأعمال المعمارية (Architectural)',
+      ar: 'الأعمال المعمارية',
       en: 'Architectural',
     },
   },
@@ -115,6 +116,10 @@ export const Materials: CollectionConfig = withImmutableCreatedAt({
       unique: true,
       index: true,
       min: 1,
+      // P2-T10 §8: a copy takes the next free item number.
+      hooks: {
+        beforeDuplicate: [nextNumberBeforeDuplicate('materials', 'itemNo')],
+      },
       label: {
         ar: 'رقم البند',
         en: 'Item No.',

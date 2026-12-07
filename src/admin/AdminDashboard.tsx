@@ -5,8 +5,18 @@ import Link from 'next/link'
 import type { PayloadRequest, ServerProps } from 'payload'
 import React from 'react'
 
-import { loadDashboardData, QUOTE_WINDOW_DAYS } from './dashboardData'
+import {
+  DRAFT_WHERE,
+  FAILED_EMAIL_WHERE,
+  loadDashboardData,
+  QUOTE_WINDOW_DAYS,
+  quoteStatusWhere,
+  unsentEmailWhere,
+  whereToQueryString,
+} from './dashboardData'
+import { formatMakkahDateTime } from './makkahTime'
 import { sortAdminNavGroups } from './navGroups'
+import { QUOTE_STATUS_LABELS } from './quoteLabels'
 
 type AdminDashboardProps = {
   initPageResult?: { req: PayloadRequest }
@@ -18,10 +28,9 @@ const COPY = {
     welcome: 'أهلاً',
     quotes: 'طلبات عروض الأسعار',
     quotesWindow: `آخر ${String(QUOTE_WINDOW_DAYS)} أيام`,
-    statusNew: 'جديد',
-    statusContacted: 'تم التواصل',
-    statusQuoted: 'أُرسل العرض',
-    failedEmail: 'إشعارات بريد فشل إرسالها',
+    failedEmail: 'طلبات فشل إرسال إشعارها',
+    unsentEmail: 'طلبات لم يُرسل إشعارها بعد',
+    makkahTime: 'الأوقات بتوقيت مكة المكرمة.',
     drafts: 'مسودات تنتظر النشر',
     noDrafts: 'لا توجد مسودات.',
     scheduled: 'نشر مجدول',
@@ -38,10 +47,9 @@ const COPY = {
     welcome: 'Welcome',
     quotes: 'Quote requests',
     quotesWindow: `Last ${String(QUOTE_WINDOW_DAYS)} days`,
-    statusNew: 'New',
-    statusContacted: 'Contacted',
-    statusQuoted: 'Quoted',
-    failedEmail: 'E-mail notifications that failed',
+    failedEmail: 'Requests whose notification failed',
+    unsentEmail: 'Requests whose notification was not sent yet',
+    makkahTime: 'Times are Makkah time.',
     drafts: 'Drafts waiting to be published',
     noDrafts: 'No drafts.',
     scheduled: 'Scheduled publishes',
@@ -64,7 +72,8 @@ const COPY = {
  */
 export async function AdminDashboard(props: AdminDashboardProps): Promise<React.ReactElement> {
   const { i18n, initPageResult, navGroups, payload, permissions, user } = props
-  const copy = i18n.language === 'ar' ? COPY.ar : COPY.en
+  const language = i18n.language === 'ar' ? 'ar' : 'en'
+  const copy = COPY[language]
   const adminRoute = payload.config.routes.admin
   const url = (path: `/${string}`): string => `${adminRoute === '/' ? '' : adminRoute}${path}`
   const data = initPageResult ? await loadDashboardData(initPageResult.req) : null
@@ -78,20 +87,21 @@ export async function AdminDashboard(props: AdminDashboardProps): Promise<React.
     const config = payload.config.globals.find((global) => global.slug === slug)
     return config ? getTranslation(config.label, i18n) : slug
   }
-  const formatDate = (iso: string): string =>
-    new Intl.DateTimeFormat(i18n.language === 'ar' ? 'ar-SA-u-ca-gregory' : 'en-GB', {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-    }).format(new Date(iso))
+  // P2-T10 §4: Makkah time, whatever the server's or the browser's zone.
+  const formatDate = (iso: string): string => formatMakkahDateTime(iso, language)
 
+  // P2-T10 §3: every link opens the list with the same filter its number was counted with.
   const quoteList = url('/collections/quote-requests')
+  const quoteListWhere = (where: Parameters<typeof whereToQueryString>[0]): string =>
+    `${quoteList}?${whereToQueryString(where)}`
   const quoteCards = data?.quotes
     ? ([
-        ['new', copy.statusNew, data.quotes.new],
-        ['contacted', copy.statusContacted, data.quotes.contacted],
-        ['quoted', copy.statusQuoted, data.quotes.quoted],
+        ['new', QUOTE_STATUS_LABELS.new[language], data.quotes.new],
+        ['contacted', QUOTE_STATUS_LABELS.contacted[language], data.quotes.contacted],
+        ['quoted', QUOTE_STATUS_LABELS.quoted[language], data.quotes.quoted],
       ] as const)
     : null
+  const quoteSince = data?.quotes?.since ?? ''
   const draftRows = data?.drafts
     ? [
         ...data.drafts.collections
@@ -100,7 +110,7 @@ export async function AdminDashboard(props: AdminDashboardProps): Promise<React.
             key: entry.slug,
             label: collectionLabel(entry.slug),
             count: entry.count,
-            href: `${url(`/collections/${entry.slug}`)}?where[_status][equals]=draft`,
+            href: `${url(`/collections/${entry.slug}`)}?${whereToQueryString(DRAFT_WHERE)}`,
           })),
         ...data.drafts.globals.map((slug) => ({
           key: slug,
@@ -146,7 +156,7 @@ export async function AdminDashboard(props: AdminDashboardProps): Promise<React.
                 <li key={status}>
                   <Link
                     className="admin-home__stat"
-                    href={`${quoteList}?where[status][equals]=${status}`}
+                    href={quoteListWhere(quoteStatusWhere(status, quoteSince))}
                     data-quote-status={status}
                   >
                     <span className="admin-home__stat-number">{count}</span>
@@ -158,10 +168,19 @@ export async function AdminDashboard(props: AdminDashboardProps): Promise<React.
             {data.quotes.failedEmail > 0 ? (
               <Link
                 className="admin-home__alert"
-                href={`${quoteList}?where[emailStatus][equals]=failed`}
+                href={quoteListWhere(FAILED_EMAIL_WHERE)}
                 data-quote-status="email-failed"
               >
                 {copy.failedEmail}: {data.quotes.failedEmail}
+              </Link>
+            ) : null}
+            {data.quotes.unsentEmail > 0 ? (
+              <Link
+                className="admin-home__alert"
+                href={quoteListWhere(unsentEmailWhere(data.quotes.unsentBefore))}
+                data-quote-status="email-unsent"
+              >
+                {copy.unsentEmail}: {data.quotes.unsentEmail}
               </Link>
             ) : null}
           </section>
@@ -210,6 +229,9 @@ export async function AdminDashboard(props: AdminDashboardProps): Promise<React.
           ) : (
             <p className="admin-home__card-note">{copy.noRecent}</p>
           )}
+          <p className="admin-home__card-note" data-admin-note="makkah-time">
+            {copy.makkahTime}
+          </p>
         </section>
 
         {quickLinks.length > 0 ? (

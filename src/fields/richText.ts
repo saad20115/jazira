@@ -300,6 +300,53 @@ export function validateLimitedLexicalState(
   return inspectLexicalNode(rootRecord, allowedSet, 'root')
 }
 
+/**
+ * P2-T10 §7 — text pasted from Word or Google Docs brings two things this editor does not offer:
+ * tab characters (Lexical turns each into a `tab` node) and text marks outside bold and italic
+ * (Lexical reads underline, strikethrough, subscript, superscript and letter-case marks from the
+ * pasted HTML and keeps them, though no toolbar button makes them). The I2 check below rejected
+ * both, which blocked every save and autosave of the document with an error the editor could not
+ * see or fix.
+ *
+ * This turns them into the allowed set and keeps the text: a tab becomes a space and a mark other
+ * than bold or italic is dropped. Nothing else is changed, so everything else that is not allowed
+ * (other node types, headings outside h2–h4, inline styles, unsafe links) is still rejected by the
+ * I2 check. The input is not changed; a normalised copy is returned.
+ */
+function normalizePastedNode(node: unknown): unknown {
+  if (typeof node !== 'object' || node === null || Array.isArray(node)) {
+    return node
+  }
+  const record: Record<string, unknown> = { ...(node as Record<string, unknown>) }
+  if (record.type === 'tab') {
+    record.type = 'text'
+    record.text = ' '
+  }
+  if (
+    record.type === 'text' &&
+    typeof record.format === 'number' &&
+    Number.isInteger(record.format) &&
+    record.format > 0
+  ) {
+    record.format = record.format & ALLOWED_TEXT_FORMAT_MASK
+  }
+  if (Array.isArray(record.children)) {
+    record.children = record.children.map(normalizePastedNode)
+  }
+  return record
+}
+
+export function normalizePastedLexicalState(value: unknown): unknown {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return value
+  }
+  const state = value as Record<string, unknown>
+  if (typeof state.root !== 'object' || state.root === null) {
+    return value
+  }
+  return { ...state, root: normalizePastedNode(state.root) }
+}
+
 export function createLimitedLexicalEditor() {
   return lexicalEditor({
     features: [
@@ -381,7 +428,8 @@ export function limitedRichTextField(options: LimitedRichTextFieldOptions = {}):
   } = options
 
   const enforceAstHook: RichTextFieldHook = async (args) => {
-    const val = args.value
+    // P2-T10 §7: pasted formatting is turned into the allowed set before the I2 check.
+    const val = normalizePastedLexicalState(args.value)
     if (val === null || val === undefined || val === '') {
       return val
     }
@@ -486,7 +534,13 @@ export function limitedRichTextField(options: LimitedRichTextFieldOptions = {}):
       beforeDuplicate: [...(overrideHooks?.beforeDuplicate ?? [])],
     },
     validate: async (value, validateOptions) => {
-      const astResult = validateLimitedLexicalState(value, { maxParagraphs, mode, required })
+      // The save stores the normalised copy (see `enforceAstHook`); check that copy here too, so
+      // the form does not refuse what the save would accept (P2-T10 §7).
+      const astResult = validateLimitedLexicalState(normalizePastedLexicalState(value), {
+        maxParagraphs,
+        mode,
+        required,
+      })
       if (astResult !== true) {
         return astResult
       }

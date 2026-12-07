@@ -11,13 +11,13 @@ export const ContactPage: GlobalConfig = withPublishableGlobal({
   slug: 'contact-page',
   dbName: 'contact_page',
   label: {
-    ar: 'صفحة تواصل معنا (Contact Page)',
+    ar: 'صفحة تواصل معنا',
     en: 'Contact Us Page',
   },
   admin: {
     group: PAGES_ADMIN_GROUP,
     description: {
-      ar: 'محتوى وأقسام صفحة تواصل معنا مرتبة حسب تصميم Figma (ترويسة الصفحة، قسم تواصل معنا، وقسم موقع المقر الرئيسي). تفاصيل الهاتف والبريد والعنوان تأتي من إعدادات الموقع العامة.',
+      ar: 'محتوى وأقسام صفحة تواصل معنا مرتبة حسب التصميم المعتمد (ترويسة الصفحة، قسم تواصل معنا، وقسم موقع المقر الرئيسي). تفاصيل الهاتف والبريد والعنوان تأتي من إعدادات الموقع العامة.',
       en: 'Contact Us page sections in Figma order (Page Header, Get in Touch, Find Our Office, and SEO). Contact details come from Site Settings.',
     },
   },
@@ -35,7 +35,7 @@ export const ContactPage: GlobalConfig = withPublishableGlobal({
       pageHeaderGroup({
         name: 'pageHeader',
         label: {
-          ar: 'ترويسة صفحة تواصل معنا (Page Header)',
+          ar: 'ترويسة صفحة تواصل معنا',
           en: 'Page Header Section',
         },
       }),
@@ -58,7 +58,7 @@ export const ContactPage: GlobalConfig = withPublishableGlobal({
       sectionIntroGroup({
         name: 'findOffice',
         label: {
-          ar: 'قسم موقع المكتب الرئيسي والخريطة (Find Our Office)',
+          ar: 'قسم موقع المكتب الرئيسي والخريطة',
           en: 'Find Our Office Section',
         },
       }),

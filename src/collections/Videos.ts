@@ -255,7 +255,7 @@ export const Videos: CollectionConfig = withImmutableCreatedAt({
       en: 'Media',
     },
     description: {
-      ar: 'ملفات الفيديو المرفوعة مباشرة للموقع (بصيغة MP4 أو WebM وبحجم أقصى 100 ميجابايت) لاستخدامها في خلفية الصفحة الرئيسية أو صفحات المشاريع.',
+      ar: 'ملفات الفيديو المرفوعة مباشرة للموقع (بحجم أقصى 100 ميجابايت) لاستخدامها في خلفية الصفحة الرئيسية أو صفحات المشاريع.',
       en: 'Self-hosted video files (MP4 or WebM, max 100 MB) used in the home hero background or project detail pages.',
     },
   },
@@ -317,7 +317,7 @@ export const Videos: CollectionConfig = withImmutableCreatedAt({
       relationTo: 'media',
       required: false,
       label: {
-        ar: 'صورة الغلاف (Poster)',
+        ar: 'صورة الغلاف',
         en: 'Poster Image',
       },
       admin: {

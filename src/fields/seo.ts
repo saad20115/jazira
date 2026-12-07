@@ -16,7 +16,7 @@ export function buildLocalizedSeoFields(): Field[] {
     OverviewField({
       overrides: {
         label: {
-          ar: 'نظرة عامة على تحسين محركات البحث (SEO Overview)',
+          ar: 'نظرة عامة على تحسين محركات البحث',
           en: 'SEO Overview',
         },
       },
@@ -25,7 +25,7 @@ export function buildLocalizedSeoFields(): Field[] {
       hasGenerateFn: true,
       overrides: {
         label: {
-          ar: 'عنوان الصفحة في محركات البحث (Meta Title)',
+          ar: 'عنوان الصفحة في محركات البحث',
           en: 'Meta Title',
         },
       },
@@ -34,7 +34,7 @@ export function buildLocalizedSeoFields(): Field[] {
       hasGenerateFn: true,
       overrides: {
         label: {
-          ar: 'وصف الصفحة في محركات البحث (Meta Description)',
+          ar: 'وصف الصفحة في محركات البحث',
           en: 'Meta Description',
         },
       },
@@ -45,7 +45,7 @@ export function buildLocalizedSeoFields(): Field[] {
       overrides: {
         filterOptions: () => true,
         label: {
-          ar: 'صورة المشاركة الاجتماعية (Meta Image)',
+          ar: 'صورة المشاركة الاجتماعية',
           en: 'Meta Image',
         },
         admin: {
@@ -60,7 +60,7 @@ export function buildLocalizedSeoFields(): Field[] {
       hasGenerateFn: false,
       overrides: {
         label: {
-          ar: 'معاينة نتيجة البحث (Search Preview)',
+          ar: 'معاينة نتيجة البحث',
           en: 'Search Preview',
         },
       },
@@ -73,7 +73,7 @@ export function seoGroupField(): GroupField {
     name: 'meta',
     type: 'group',
     label: {
-      ar: 'تحسين محركات البحث (SEO)',
+      ar: 'تحسين محركات البحث',
       en: 'SEO',
     },
     hooks: {

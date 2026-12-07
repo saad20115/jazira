@@ -766,8 +766,9 @@ describe('P2-T3 integration suite (services & team)', { shuffle: false }, () => 
 
     const { seoGroupField } = await import('../../src/fields/seo')
     const seoGroup = seoGroupField()
+    // P2-T10 §15 (CTO): no English inside Arabic labels; the R-5 labels keep their Arabic wording.
     expect(seoGroup.label).toEqual({
-      ar: 'تحسين محركات البحث (SEO)',
+      ar: 'تحسين محركات البحث',
       en: 'SEO',
     })
     const seoSubfieldNames = seoGroup.fields.flatMap((f) => {
@@ -776,9 +777,9 @@ describe('P2-T3 integration suite (services & team)', { shuffle: false }, () => 
     })
     expect(seoSubfieldNames).toEqual(
       expect.arrayContaining([
-        { name: 'title', ar: 'عنوان الصفحة في محركات البحث (Meta Title)' },
-        { name: 'description', ar: 'وصف الصفحة في محركات البحث (Meta Description)' },
-        { name: 'image', ar: 'صورة المشاركة الاجتماعية (Meta Image)' },
+        { name: 'title', ar: 'عنوان الصفحة في محركات البحث' },
+        { name: 'description', ar: 'وصف الصفحة في محركات البحث' },
+        { name: 'image', ar: 'صورة المشاركة الاجتماعية' },
       ]),
     )
 

@@ -13,13 +13,13 @@ export const ServicesPage: GlobalConfig = withPublishableGlobal({
   slug: 'services-page',
   dbName: 'services_page',
   label: {
-    ar: 'صفحة الخدمات (Services Page)',
+    ar: 'صفحة الخدمات',
     en: 'Services Page',
   },
   admin: {
     group: PAGES_ADMIN_GROUP,
     description: {
-      ar: 'محتوى وأقسام صفحة الخدمات مرتبة حسب تصميم Figma (ترويسة الصفحة، مقدمة الخدمات، الخدمات التخصصية، المواد المعتمدة، منهجية العمل، والدعوة للتواصل).',
+      ar: 'محتوى وأقسام صفحة الخدمات مرتبة حسب التصميم المعتمد (ترويسة الصفحة، مقدمة الخدمات، الخدمات التخصصية، المواد المعتمدة، منهجية العمل، والدعوة للتواصل).',
       en: 'Services page sections in Figma order (Page Header, Services Intro, Specialist Services, Approved Materials, How We Work Process, CTA, and SEO).',
     },
   },
@@ -37,7 +37,7 @@ export const ServicesPage: GlobalConfig = withPublishableGlobal({
       pageHeaderGroup({
         name: 'pageHeader',
         label: {
-          ar: 'ترويسة صفحة الخدمات (Page Header)',
+          ar: 'ترويسة صفحة الخدمات',
           en: 'Page Header Section',
         },
       }),
@@ -48,7 +48,7 @@ export const ServicesPage: GlobalConfig = withPublishableGlobal({
       sectionIntroGroup({
         name: 'servicesIntro',
         label: {
-          ar: 'قسم مقدمة الخدمات الأساسية (Services Intro)',
+          ar: 'قسم مقدمة الخدمات الأساسية',
           en: 'Main Services Intro Section',
         },
       }),
@@ -59,7 +59,7 @@ export const ServicesPage: GlobalConfig = withPublishableGlobal({
       sectionIntroGroup({
         name: 'specialist',
         label: {
-          ar: 'قسم الخدمات التخصصية الإضافية (Specialist Services)',
+          ar: 'قسم الخدمات التخصصية الإضافية',
           en: 'Specialist Services Section',
         },
       }),
@@ -70,7 +70,7 @@ export const ServicesPage: GlobalConfig = withPublishableGlobal({
       sectionIntroGroup({
         name: 'materials',
         label: {
-          ar: 'قسم المواد والعلامات التجارية المعتمدة (Approved Materials & Brands)',
+          ar: 'قسم المواد والعلامات التجارية المعتمدة',
           en: 'Approved Materials & Brands Section',
         },
       }),
@@ -81,7 +81,7 @@ export const ServicesPage: GlobalConfig = withPublishableGlobal({
       sectionIntroGroup({
         name: 'process',
         label: {
-          ar: 'قسم منهجية العمل — كيف نعمل (How We Work / Process)',
+          ar: 'قسم منهجية العمل — كيف نعمل',
           en: 'How We Work Process Section',
         },
         extraFields: [
@@ -121,7 +121,7 @@ export const ServicesPage: GlobalConfig = withPublishableGlobal({
       ctaGroup({
         name: 'cta',
         label: {
-          ar: 'قسم الدعوة للتواصل وطلب عرض سعر (CTA)',
+          ar: 'قسم الدعوة للتواصل وطلب عرض سعر',
           en: 'Call to Action Section (CTA)',
         },
       }),

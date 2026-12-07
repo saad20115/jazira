@@ -61,7 +61,7 @@ export function ctaFields(options: CtaFieldsOptions = {}): Field[] {
       required,
       maxLength: titleMaxLength,
       label: {
-        ar: 'عنوان الدعوة لاتخاذ إجراء (CTA)',
+        ar: 'عنوان الدعوة لاتخاذ إجراء',
         en: 'CTA Heading',
       },
       validate: (val: unknown) => {
@@ -127,7 +127,7 @@ export function ctaFields(options: CtaFieldsOptions = {}): Field[] {
       name: 'button',
       required,
       label: {
-        ar: 'الزر الرئيسي (Primary CTA Button)',
+        ar: 'الزر الرئيسي',
         en: 'Primary CTA Button',
       },
     }),
@@ -171,7 +171,7 @@ export function ctaGroup(options: CtaGroupOptions = {}): NamedGroupField {
   const {
     name = 'cta',
     label = {
-      ar: 'قسم الدعوة للتواصل وطلب عرض سعر (CTA)',
+      ar: 'قسم الدعوة للتواصل وطلب عرض سعر',
       en: 'Call to Action Section (CTA)',
     },
     overrides = {},

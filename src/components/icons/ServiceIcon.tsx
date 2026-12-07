@@ -27,70 +27,70 @@ export const SERVICE_ICON_OPTIONS: readonly ServiceIconOptionMeta[] = [
   {
     value: 'contracting',
     label: {
-      ar: 'المقاولات العامة (Contracting)',
+      ar: 'المقاولات العامة',
       en: 'General Contracting (contracting)',
     },
   },
   {
     value: 'mep',
     label: {
-      ar: 'الأعمال الكهروميكانيكية (MEP)',
+      ar: 'الأعمال الكهروميكانيكية',
       en: 'MEP Works (mep)',
     },
   },
   {
     value: 'fire',
     label: {
-      ar: 'أنظمة مكافحة الحريق (Fire)',
+      ar: 'أنظمة مكافحة الحريق',
       en: 'Firefighting Systems (fire)',
     },
   },
   {
     value: 'smart',
     label: {
-      ar: 'الأنظمة الذكية والتيار الخفيف (Smart)',
+      ar: 'الأنظمة الذكية والتيار الخفيف',
       en: 'Smart & Low-Current Systems (smart)',
     },
   },
   {
     value: 'hvac',
     label: {
-      ar: 'التكييف والتهوية (HVAC)',
+      ar: 'التكييف والتهوية',
       en: 'HVAC Systems (hvac)',
     },
   },
   {
     value: 'plumbing',
     label: {
-      ar: 'السباكة والصرف الصحي (Plumbing)',
+      ar: 'السباكة والصرف الصحي',
       en: 'Plumbing & Drainage (plumbing)',
     },
   },
   {
     value: 'electrical',
     label: {
-      ar: 'الأنظمة الكهربائية والطاقة (Electrical)',
+      ar: 'الأنظمة الكهربائية والطاقة',
       en: 'Electrical & Power Systems (electrical)',
     },
   },
   {
     value: 'supply',
     label: {
-      ar: 'التوريد والمواد المعتمدة (Supply)',
+      ar: 'التوريد والمواد المعتمدة',
       en: 'Equipment & Material Supply (supply)',
     },
   },
   {
     value: 'testing',
     label: {
-      ar: 'الاختبار والتشغيل التجريبي (Testing)',
+      ar: 'الاختبار والتشغيل التجريبي',
       en: 'Testing & Commissioning (testing)',
     },
   },
   {
     value: 'maintenance',
     label: {
-      ar: 'التشغيل والصيانة (Maintenance)',
+      ar: 'التشغيل والصيانة',
       en: 'Operation & Maintenance (maintenance)',
     },
   },

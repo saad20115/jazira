@@ -9,6 +9,7 @@ import {
   DEFAULT_INTERACTIVE_SYSTEMS_AR,
   DEFAULT_INTERACTIVE_SYSTEMS_EN,
 } from '../globals/HomePage'
+import { isNavigationFilled, isSiteSettingsFilled } from './adminFilledGlobals'
 import {
   assertSeedEnvironmentAllowed,
   formatSeedSummaryLines,
@@ -529,25 +530,14 @@ async function uploadMediaFileBilingual(
   return createdEn.id
 }
 
+/**
+ * Clears the page globals' media references before a reseed deletes the seed's media.
+ *
+ * P2-T10 §14: site settings are not touched. The seed never sets their images (it writes `null`
+ * there), so any image in them was chosen by an admin; if a reseed deletes that media file, the
+ * database clears the reference itself (`ON DELETE SET NULL`).
+ */
 export async function clearGlobalsReferencesBeforeReseed(payload: Payload): Promise<void> {
-  for (const locale of ['en', 'ar'] as const) {
-    await payload.updateGlobal({
-      slug: 'site-settings',
-      locale,
-      data: {
-        office: {
-          mapImage: null,
-        },
-        defaultSeo: {
-          image: null,
-        },
-      },
-      context: { disableRevalidate: true },
-      overrideAccess: false,
-      user: SEED_ADMIN_USER,
-    })
-  }
-
   const hasPublishedGlobalRow = async (
     slug:
       | 'home-page'
@@ -1315,172 +1305,196 @@ export async function seedP4T2Content(
   const svcMepMediaId = designMediaIdByKey.get('svc-mep') ?? null
   const towerRenderMediaId = designMediaIdByKey.get('tower-render') ?? null
 
-  await payload.updateGlobal({
-    slug: 'site-settings',
-    locale: 'en',
-    data: {
-      arabicEnabled: false,
-      companyName: 'Al Jazira for Imdad Smart Co.',
-      tagline: 'MEP CONTRACTING · FIREFIGHTING · SMART SYSTEMS',
-      email: 'info@aljazira.co',
-      phone: '+966 57 353 4185',
-      whatsapp: '966573534185',
-      whatsappLabel: 'Chat with an engineer',
-      address: '7676 Bathaa Quraish, Makkah Al-Mukarramah, KSA',
-      mapUrl: 'https://maps.google.com/?q=7676+Bathaa+Quraish,+Makkah',
-      workingHours: 'Sunday – Thursday, 8:00 AM – 5:00 PM',
-      office: {
-        title: 'Office Location',
+  // P2-T10 §14: site settings and navigation are written only while they are still empty, so a
+  // seed run (first run or --reseed) never overwrites what an admin filled in.
+  const readGlobalRaw = async (slug: 'site-settings' | 'navigation', locale: 'en' | 'ar') =>
+    (await payload.findGlobal({
+      slug,
+      locale,
+      fallbackLocale: false,
+      depth: 0,
+      overrideAccess: false,
+      user: SEED_ADMIN_USER,
+    })) as unknown
+  const siteSettingsFilled =
+    isSiteSettingsFilled(await readGlobalRaw('site-settings', 'en')) ||
+    isSiteSettingsFilled(await readGlobalRaw('site-settings', 'ar'))
+  const navigationFilled =
+    isNavigationFilled(await readGlobalRaw('navigation', 'en')) ||
+    isNavigationFilled(await readGlobalRaw('navigation', 'ar'))
+
+  if (!siteSettingsFilled) {
+    await payload.updateGlobal({
+      slug: 'site-settings',
+      locale: 'en',
+      data: {
+        arabicEnabled: false,
+        companyName: 'Al Jazira for Imdad Smart Co.',
+        tagline: 'MEP CONTRACTING · FIREFIGHTING · SMART SYSTEMS',
+        email: 'info@aljazira.co',
+        phone: '+966 57 353 4185',
+        whatsapp: '966573534185',
+        whatsappLabel: 'Chat with an engineer',
         address: '7676 Bathaa Quraish, Makkah Al-Mukarramah, KSA',
-        mapImage: null,
         mapUrl: 'https://maps.google.com/?q=7676+Bathaa+Quraish,+Makkah',
+        workingHours: 'Sunday – Thursday, 8:00 AM – 5:00 PM',
+        office: {
+          title: 'Office Location',
+          address: '7676 Bathaa Quraish, Makkah Al-Mukarramah, KSA',
+          mapImage: null,
+          mapUrl: 'https://maps.google.com/?q=7676+Bathaa+Quraish,+Makkah',
+        },
+        socials: [],
+        footerText:
+          'A leading MEP construction company in the Gulf region, delivering world-class mechanical, electrical, and plumbing solutions with over 45 years of experience.',
+        copyright: '© 2026 Al Jazira for Imdad Smart Company. All rights reserved.',
+        defaultSeo: {
+          title: 'Al Jazira for Imdad Smart Co. | MEP Contracting, Firefighting & Smart Systems',
+          description:
+            'Al Jazira for Imdad Smart Company is a leading MEP contractor in the Gulf region, delivering world-class mechanical, electrical, and plumbing solutions with over four decades of proven excellence.',
+          image: null,
+        },
       },
-      socials: [],
-      footerText:
-        'A leading MEP construction company in the Gulf region, delivering world-class mechanical, electrical, and plumbing solutions with over 45 years of experience.',
-      copyright: '© 2026 Al Jazira for Imdad Smart Company. All rights reserved.',
-      defaultSeo: {
-        title: 'Al Jazira for Imdad Smart Co. | MEP Contracting, Firefighting & Smart Systems',
-        description:
-          'Al Jazira for Imdad Smart Company is a leading MEP contractor in the Gulf region, delivering world-class mechanical, electrical, and plumbing solutions with over four decades of proven excellence.',
-        image: null,
-      },
-    },
-    context: { disableRevalidate: true },
-    overrideAccess: false,
-    user: SEED_ADMIN_USER,
-  })
+      context: { disableRevalidate: true },
+      overrideAccess: false,
+      user: SEED_ADMIN_USER,
+    })
 
-  await payload.updateGlobal({
-    slug: 'site-settings',
-    locale: 'ar',
-    data: {
-      arabicEnabled: false,
-      companyName: 'شركة الجزيرة الإمداد الذكي',
-      tagline: 'مقاولات الكهروميكانيك · مكافحة الحريق · الأنظمة الذكية',
-      whatsappLabel: 'تحدث مع مهندس مختص',
-      address: '7676 بطحاء قريش، مكة المكرمة، المملكة العربية السعودية',
-      workingHours: 'الأحد – الخميس، 8:00 صباحاً – 5:00 مساءً',
-      office: {
-        title: 'موقع المقر الرئيسي',
+    await payload.updateGlobal({
+      slug: 'site-settings',
+      locale: 'ar',
+      data: {
+        arabicEnabled: false,
+        companyName: 'شركة الجزيرة الإمداد الذكي',
+        tagline: 'مقاولات الكهروميكانيك · مكافحة الحريق · الأنظمة الذكية',
+        whatsappLabel: 'تحدث مع مهندس مختص',
         address: '7676 بطحاء قريش، مكة المكرمة، المملكة العربية السعودية',
+        workingHours: 'الأحد – الخميس، 8:00 صباحاً – 5:00 مساءً',
+        office: {
+          title: 'موقع المقر الرئيسي',
+          address: '7676 بطحاء قريش، مكة المكرمة، المملكة العربية السعودية',
+        },
+        footerText:
+          'شركة رائدة في مقاولات الأعمال الكهروميكانيكية (MEP) في منطقة الخليج، نقدم حلولاً عالمية المستوى في الأنظمة الميكانيكية والكهربائية والصحية بخبرة تتجاوز 45 عاماً.',
+        copyright: '© 2026 شركة الجزيرة الإمداد الذكي. جميع الحقوق محفوظة.',
+        defaultSeo: {
+          title: 'شركة الجزيرة الإمداد الذكي | مقاولات الكهروميكانيك ومكافحة الحريق والأنظمة الذكية',
+          description:
+            'شركة الجزيرة الإمداد الذكي رائدة مقاولات الكهروميكانيك (MEP) في منطقة الخليج، نقدم حلولاً عالمية المستوى في الأعمال الميكانيكية والكهربائية والصحية بخبرة تتجاوز أربعة عقود.',
+        },
       },
-      footerText:
-        'شركة رائدة في مقاولات الأعمال الكهروميكانيكية (MEP) في منطقة الخليج، نقدم حلولاً عالمية المستوى في الأنظمة الميكانيكية والكهربائية والصحية بخبرة تتجاوز 45 عاماً.',
-      copyright: '© 2026 شركة الجزيرة الإمداد الذكي. جميع الحقوق محفوظة.',
-      defaultSeo: {
-        title: 'شركة الجزيرة الإمداد الذكي | مقاولات الكهروميكانيك ومكافحة الحريق والأنظمة الذكية',
-        description:
-          'شركة الجزيرة الإمداد الذكي رائدة مقاولات الكهروميكانيك (MEP) في منطقة الخليج، نقدم حلولاً عالمية المستوى في الأعمال الميكانيكية والكهربائية والصحية بخبرة تتجاوز أربعة عقود.',
-      },
-    },
-    context: { disableRevalidate: true },
-    overrideAccess: false,
-    user: SEED_ADMIN_USER,
-  })
+      context: { disableRevalidate: true },
+      overrideAccess: false,
+      user: SEED_ADMIN_USER,
+    })
 
-  const navEn = await payload.updateGlobal({
-    slug: 'navigation',
-    locale: 'en',
-    data: {
-      // Figma Navbar (`18:749`, `13:489`) starts with Home.
-      header: [
-        {
-          label: 'Home',
-          link: { type: 'internal', internalRoute: '/' },
-        },
-        {
-          label: 'Services',
-          link: { type: 'internal', internalRoute: '/services' },
-        },
-        {
-          label: 'About Us',
-          link: { type: 'internal', internalRoute: '/about' },
-        },
-        {
-          label: 'Projects',
-          link: { type: 'internal', internalRoute: '/projects' },
-        },
-        {
-          label: 'Contact Us',
-          link: { type: 'internal', internalRoute: '/contact' },
-        },
-      ],
-      headerCta: {
-        label: 'Get a Quote',
-        link: { type: 'internal', internalRoute: 'custom', internalPath: '/contact#quote' },
-      },
-      footer: [
-        {
-          title: 'Quick Links',
-          links: [
-            { label: 'Home', link: { type: 'internal', internalRoute: '/' } },
-            { label: 'Services', link: { type: 'internal', internalRoute: '/services' } },
-            { label: 'About Us', link: { type: 'internal', internalRoute: '/about' } },
-            { label: 'Projects', link: { type: 'internal', internalRoute: '/projects' } },
-            { label: 'Contact Us', link: { type: 'internal', internalRoute: '/contact' } },
-          ],
-        },
-      ],
-      footerCta: {
-        title: 'Have a project in mind?',
-        text: 'Send us your drawings or BOQ and our engineers will get back to you.',
-        button: {
+  }
+
+  if (!navigationFilled) {
+    const navEn = await payload.updateGlobal({
+      slug: 'navigation',
+      locale: 'en',
+      data: {
+        // Figma Navbar (`18:749`, `13:489`) starts with Home.
+        header: [
+          {
+            label: 'Home',
+            link: { type: 'internal', internalRoute: '/' },
+          },
+          {
+            label: 'Services',
+            link: { type: 'internal', internalRoute: '/services' },
+          },
+          {
+            label: 'About Us',
+            link: { type: 'internal', internalRoute: '/about' },
+          },
+          {
+            label: 'Projects',
+            link: { type: 'internal', internalRoute: '/projects' },
+          },
+          {
+            label: 'Contact Us',
+            link: { type: 'internal', internalRoute: '/contact' },
+          },
+        ],
+        headerCta: {
           label: 'Get a Quote',
           link: { type: 'internal', internalRoute: 'custom', internalPath: '/contact#quote' },
         },
-        whatsappLabel: 'Chat on WhatsApp',
-      },
-    },
-    context: { disableRevalidate: true },
-    overrideAccess: false,
-    user: SEED_ADMIN_USER,
-  })
-
-  const headerRowsEn = Array.isArray(navEn.header) ? navEn.header : []
-  const headerLabelsAr = ['الرئيسية', 'خدماتنا', 'من نحن', 'مشاريعنا', 'تواصل معنا']
-  const footerColsEn = Array.isArray(navEn.footer) ? navEn.footer : []
-  const footerCol0LinksEn = Array.isArray(footerColsEn[0]?.links) ? footerColsEn[0].links : []
-  const footerLinksLabelsAr = ['الرئيسية', 'خدماتنا', 'من نحن', 'مشاريعنا', 'تواصل معنا']
-
-  await payload.updateGlobal({
-    slug: 'navigation',
-    locale: 'ar',
-    data: {
-      header: headerRowsEn.map((row, idx) => ({
-        ...(row.id ? { id: row.id } : {}),
-        label: headerLabelsAr[idx] ?? row.label,
-        link: row.link,
-      })),
-      headerCta: {
-        label: 'اطلب عرض سعر',
-        link: { type: 'internal', internalRoute: 'custom', internalPath: '/contact#quote' },
-      },
-      footer: [
-        {
-          ...(footerColsEn[0]?.id ? { id: footerColsEn[0].id } : {}),
-          title: 'روابط سريعة',
-          links: footerCol0LinksEn.map((lnk, idx) => ({
-            ...(lnk.id ? { id: lnk.id } : {}),
-            label: footerLinksLabelsAr[idx] ?? lnk.label,
-            link: lnk.link,
-          })),
+        footer: [
+          {
+            title: 'Quick Links',
+            links: [
+              { label: 'Home', link: { type: 'internal', internalRoute: '/' } },
+              { label: 'Services', link: { type: 'internal', internalRoute: '/services' } },
+              { label: 'About Us', link: { type: 'internal', internalRoute: '/about' } },
+              { label: 'Projects', link: { type: 'internal', internalRoute: '/projects' } },
+              { label: 'Contact Us', link: { type: 'internal', internalRoute: '/contact' } },
+            ],
+          },
+        ],
+        footerCta: {
+          title: 'Have a project in mind?',
+          text: 'Send us your drawings or BOQ and our engineers will get back to you.',
+          button: {
+            label: 'Get a Quote',
+            link: { type: 'internal', internalRoute: 'custom', internalPath: '/contact#quote' },
+          },
+          whatsappLabel: 'Chat on WhatsApp',
         },
-      ],
-      footerCta: {
-        title: 'هل لديك مشروع قيد التخطيط؟',
-        text: 'أرسل لنا المخططات أو جداول الكميات (BOQ) وسيتواصل معك مهندسونا.',
-        button: {
+      },
+      context: { disableRevalidate: true },
+      overrideAccess: false,
+      user: SEED_ADMIN_USER,
+    })
+
+    const headerRowsEn = Array.isArray(navEn.header) ? navEn.header : []
+    const headerLabelsAr = ['الرئيسية', 'خدماتنا', 'من نحن', 'مشاريعنا', 'تواصل معنا']
+    const footerColsEn = Array.isArray(navEn.footer) ? navEn.footer : []
+    const footerCol0LinksEn = Array.isArray(footerColsEn[0]?.links) ? footerColsEn[0].links : []
+    const footerLinksLabelsAr = ['الرئيسية', 'خدماتنا', 'من نحن', 'مشاريعنا', 'تواصل معنا']
+
+    await payload.updateGlobal({
+      slug: 'navigation',
+      locale: 'ar',
+      data: {
+        header: headerRowsEn.map((row, idx) => ({
+          ...(row.id ? { id: row.id } : {}),
+          label: headerLabelsAr[idx] ?? row.label,
+          link: row.link,
+        })),
+        headerCta: {
           label: 'اطلب عرض سعر',
           link: { type: 'internal', internalRoute: 'custom', internalPath: '/contact#quote' },
         },
-        whatsappLabel: 'تحدث عبر واتساب',
+        footer: [
+          {
+            ...(footerColsEn[0]?.id ? { id: footerColsEn[0].id } : {}),
+            title: 'روابط سريعة',
+            links: footerCol0LinksEn.map((lnk, idx) => ({
+              ...(lnk.id ? { id: lnk.id } : {}),
+              label: footerLinksLabelsAr[idx] ?? lnk.label,
+              link: lnk.link,
+            })),
+          },
+        ],
+        footerCta: {
+          title: 'هل لديك مشروع قيد التخطيط؟',
+          text: 'أرسل لنا المخططات أو جداول الكميات (BOQ) وسيتواصل معك مهندسونا.',
+          button: {
+            label: 'اطلب عرض سعر',
+            link: { type: 'internal', internalRoute: 'custom', internalPath: '/contact#quote' },
+          },
+          whatsappLabel: 'تحدث عبر واتساب',
+        },
       },
-    },
-    context: { disableRevalidate: true },
-    overrideAccess: false,
-    user: SEED_ADMIN_USER,
-  })
+      context: { disableRevalidate: true },
+      overrideAccess: false,
+      user: SEED_ADMIN_USER,
+    })
+
+  }
 
   // ---------------------------------------------------------------------------
   // 8. Scope 4 & 4c: Seed the 6 publishable page globals as `_status: 'draft'`
@@ -2579,8 +2593,8 @@ export async function seedP4T2Content(
     },
     teamPlaceholdersCreatedInactive,
     globalsSeeded: {
-      siteSettings: true,
-      navigation: true,
+      siteSettings: !siteSettingsFilled,
+      navigation: !navigationFilled,
       draftPageGlobals: [
         'home-page',
         'services-page',
@@ -2620,7 +2634,7 @@ export function formatP4T2SummaryLines(summary: P4T2SeedRunSummary): string[] {
     `services: createdDraft=${String(summary.servicesCreatedDraft)}`,
     `projects: publishedWithPhoto=${String(summary.projectsCreated.publishedWithPhoto)}, draftWithoutPhoto=${String(summary.projectsCreated.draftWithoutPhoto)}, featured=${String(summary.projectsCreated.featured)}, total=${String(summary.projectsCreated.total)}`,
     `teamPlaceholders: createdInactive=${String(summary.teamPlaceholdersCreatedInactive)}`,
-    `globals: site-settings=seeded(arabicEnabled=false), navigation=seeded, draftPageGlobals=${summary.globalsSeeded.draftPageGlobals.join(',')}`,
+    `globals: site-settings=${summary.globalsSeeded.siteSettings ? 'seeded(arabicEnabled=false)' : 'kept (already filled in)'}, navigation=${summary.globalsSeeded.navigation ? 'seeded' : 'kept (already filled in)'}, draftPageGlobals=${summary.globalsSeeded.draftPageGlobals.join(',')}`,
     `figmaBaseline: servicesPublished=${String(summary.figmaBaseline.servicesPublished)}, pageGlobalsPublished=${summary.figmaBaseline.pageGlobalsPublished.join(',')}, featuredProjectsPublishedWithFigmaCover=${String(summary.figmaBaseline.featuredProjectsPublishedWithFigmaCover)}`,
     `homeCopySource: ${summary.homeCopySource}`,
     `p4t2UpdatedAtDigestSha256: ${digestSha256}`,

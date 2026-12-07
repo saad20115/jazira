@@ -971,6 +971,30 @@ export function slugField(options: SlugFieldOptions = {}): SingleTextField {
     return value
   }
 
+  /**
+   * P2-T10 §8 — a duplicate gets the next free numbered slug (`foo-2`, `foo-3`, …). Payload's
+   * default copy rule gave every copy `"foo - Copy"` (`foo-copy`), so the second copy of one
+   * item was refused as a duplicate slug.
+   */
+  const beforeDuplicateHook: SlugFieldHook = async (args) => {
+    const original = extractNonEmptyString(args.value)
+    const collectionSlug = args.collection?.slug
+    const payload = args.req.payload as PayloadFindLike | undefined
+    if (!original || !collectionSlug || !payload) {
+      return undefined
+    }
+    const base = slugify(original) || original
+    const existingSlugs = await findExistingMatchingSlugs(
+      payload,
+      collectionSlug,
+      name,
+      base,
+      undefined,
+      args.req,
+    )
+    return resolveUniqueSlug(base, [...existingSlugs, original])
+  }
+
   const defaultAdmin: NonNullable<SingleTextField['admin']> = {
     position: 'sidebar',
     description: {
@@ -987,7 +1011,7 @@ export function slugField(options: SlugFieldOptions = {}): SingleTextField {
     required: true,
     label: {
       en: 'Slug',
-      ar: 'المعرّف النصي (Slug)',
+      ar: 'المعرّف النصي',
     },
     validate: validateSlug,
     ...overrides,
@@ -1001,7 +1025,7 @@ export function slugField(options: SlugFieldOptions = {}): SingleTextField {
       beforeChange: [...(overrides.hooks?.beforeChange ?? [])],
       afterChange: [afterChangeLockHook, ...(overrides.hooks?.afterChange ?? [])],
       afterRead: [...(overrides.hooks?.afterRead ?? [])],
-      beforeDuplicate: [...(overrides.hooks?.beforeDuplicate ?? [])],
+      beforeDuplicate: [beforeDuplicateHook, ...(overrides.hooks?.beforeDuplicate ?? [])],
     },
     hasMany: false,
   }

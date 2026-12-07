@@ -1,3 +1,5 @@
+import { makkahSortableDateTime } from '../admin/makkahTime'
+import { quoteStatusLabel } from '../admin/quoteLabels'
 import { arDictionary } from '../i18n/ar'
 import { enDictionary } from '../i18n/en'
 
@@ -10,7 +12,12 @@ import { enDictionary } from '../i18n/en'
  *   single quote, so a spreadsheet shows it as text instead of running it (Q3).
  * - Only customer fields, status, assignee and the creation time are exported: never `ipHash`,
  *   `userAgent`, `internalNotes` or the e-mail pipeline fields.
+ * - P2-T10: at most `QUOTE_CSV_MAX_ROWS` rows (the newest); the creation time is Makkah time
+ *   with its offset ("2026-11-12 15:30 +03:00"); the
+ *   status uses the dashboard's own wording.
  */
+
+export { QUOTE_CSV_MAX_ROWS } from '../admin/quoteExport'
 
 const FORMULA_TRIGGERS = ['=', '+', '-', '@', '\t', '\r']
 
@@ -91,15 +98,10 @@ const HEADERS: Record<CsvLanguage, readonly string[]> = {
   ],
 }
 
-const STATUS_LABELS: Record<CsvLanguage, Record<string, string>> = {
-  ar: {
-    new: 'جديد',
-    contacted: 'تم التواصل',
-    quoted: 'تم إرسال العرض',
-    closed: 'مغلق',
-    spam: 'غير مرغوب',
-  },
-  en: { new: 'New', contacted: 'Contacted', quoted: 'Quoted', closed: 'Closed', spam: 'Spam' },
+/** Makkah time with its UTC offset, so the cell cannot be read as another zone. */
+export function makkahCsvDateTime(value: string): string {
+  const local = makkahSortableDateTime(value)
+  return local ? `${local} +03:00` : value
 }
 
 function optionLabel(
@@ -130,8 +132,8 @@ export function quoteRequestsToCsv(docs: readonly QuoteCsvSource[], language: Cs
   for (const doc of docs) {
     rows.push([
       String(doc.id),
-      doc.createdAt,
-      doc.status ? (STATUS_LABELS[language][doc.status] ?? doc.status) : '',
+      makkahCsvDateTime(doc.createdAt),
+      doc.status ? quoteStatusLabel(doc.status, language) : '',
       assigneeLabel(doc.assignedTo),
       doc.name,
       doc.company ?? '',
