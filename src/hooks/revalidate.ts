@@ -8,6 +8,7 @@ import type {
   TypeWithID,
 } from 'payload'
 
+import { advanceCmsCacheEpoch } from '../lib/cms/cacheEpochs'
 import {
   buildCollectionTags,
   buildGlobalTags,
@@ -38,6 +39,9 @@ export function isOutsideNextRuntimeError(err: unknown): boolean {
 }
 
 export function safeRevalidateTag(tag: string, logger?: MinimalLogger): void {
+  // R-3 / V-R3-1: reads cached under the tag's earlier epochs are never used again, whatever time
+  // stamp Next gave them (see src/lib/cms/cacheEpochs.ts).
+  advanceCmsCacheEpoch(tag)
   try {
     revalidateTag(tag, { expire: 0 })
   } catch (err) {
