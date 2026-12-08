@@ -1,6 +1,6 @@
 /* THIS FILE WAS GENERATED AUTOMATICALLY BY PAYLOAD. */
 /* R-3 / V-R3-1: the handlers that can save content are wrapped in `withCmsCacheEpochsAfterCommit`
-   (src/lib/cms/cacheEpochs.ts). Keep the wrapper if Payload regenerates this file. */
+   (src/lib/cms/tags.ts). Keep the wrapper if Payload regenerates this file. */
 import config from '@payload-config'
 import '@payloadcms/next/css'
 import {
@@ -12,7 +12,7 @@ import {
   REST_PUT,
 } from '@payloadcms/next/routes'
 
-import { withCmsCacheEpochsAfterCommit } from '@/lib/cms/cacheEpochs'
+import { withCmsCacheEpochsAfterCommit } from '@/lib/cms/tags'
 
 // GET is wrapped too: `/api/payload-jobs/run` runs scheduled publishes inside a GET.
 export const GET = withCmsCacheEpochsAfterCommit(REST_GET(config))

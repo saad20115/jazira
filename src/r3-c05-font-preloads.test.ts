@@ -118,7 +118,10 @@ describe('R-3 C-05 — font preloads come from a build-time list', () => {
     // and it fails the build when the CSS yields no list.
     await expect(
       Promise.resolve().then(() =>
-        afterCompile({ distDir: makeDistDir({ 'a.css': '.x{color:red}' }), projectDir: process.cwd() }),
+        afterCompile({
+          distDir: makeDistDir({ 'a.css': '.x{color:red}' }),
+          projectDir: process.cwd(),
+        }),
       ),
     ).rejects.toThrow()
   })

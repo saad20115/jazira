@@ -1,7 +1,7 @@
 /**
  * P10-2: the Next data cache behind `withCmsCache` could be read from disk (`.next/cache/fetch-cache`)
  * across restarts and rebuilds. Since R-3 (V-R3-1) new entries stay in memory (`isrFlushToDisk: false`)
- * and every key carries a per-process id (`./cacheEpochs.ts`), but older files may still be on disk.
+ * and every key carries a per-process id (`./tags.ts`), but older files may still be on disk.
  * Two rules keep an entry from outliving the data it was read from:
  *
  * 1. The key carries the database it was read from (host, port and name; never the credentials), so

@@ -21,8 +21,8 @@ vi.mock('next/cache', () => ({
 
 import { env } from '@/env'
 
-import { cmsCacheEpochKey } from './cacheEpochs'
 import { CMS_CACHE_MAX_AGE_SECONDS, cmsCacheScope } from './cacheScope'
+import { cmsCacheEpochKey } from './tags'
 import { withCmsCache } from './client'
 
 describe('P10-2: a CMS cache entry cannot outlive the data it was read from', () => {

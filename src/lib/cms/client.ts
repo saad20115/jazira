@@ -27,7 +27,6 @@ import {
 import type { Config } from '@/payload-types'
 import configPromise from '@payload-config'
 
-import { cmsCacheEpochKey } from './cacheEpochs'
 import { CMS_CACHE_MAX_AGE_SECONDS, cmsCacheScope } from './cacheScope'
 
 export const CMS_CLIENT_SERVER_ONLY_SENTINEL =
@@ -60,6 +59,7 @@ export const DEFAULT_CMS_QUERY_LIMIT = 10
 import {
   buildCollectionTags,
   buildGlobalTags,
+  cmsCacheEpochKey,
   REVALIDATE_LOCALES as CMS_REVALIDATE_LOCALES,
 } from './tags'
 
@@ -264,11 +264,15 @@ export function withCmsCache<TResult>(
 ): () => Promise<TResult> {
   // P10-2: scoped to the database it reads from, with a bounded lifetime (see ./cacheScope.ts).
   // R-3 / V-R3-1: the key also carries the epochs of its tags, so a save gives every later read a
-  // key no earlier read can have written (see ./cacheEpochs.ts).
-  return activeCmsCache(fn, [cmsCacheScope(env.DATABASE_URL), cmsCacheEpochKey(tags), ...keyParts], {
-    revalidate: CMS_CACHE_MAX_AGE_SECONDS,
-    tags,
-  }) as () => Promise<TResult>
+  // key no earlier read can have written (see ./tags.ts).
+  return activeCmsCache(
+    fn,
+    [cmsCacheScope(env.DATABASE_URL), cmsCacheEpochKey(tags), ...keyParts],
+    {
+      revalidate: CMS_CACHE_MAX_AGE_SECONDS,
+      tags,
+    },
+  ) as () => Promise<TResult>
 }
 
 /**

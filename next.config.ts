@@ -46,7 +46,7 @@ const nextConfig: NextConfig = {
   experimental: {
     globalNotFound: true,
     // R-3 / V-R3-1: the data cache stays in memory (an LRU bounded by `cacheMaxMemorySize`). The CMS
-    // cache keys carry per-tag epochs (src/lib/cms/cacheEpochs.ts), so each save leaves the earlier
+    // cache keys carry per-tag epochs (src/lib/cms/tags.ts), so each save leaves the earlier
     // keys unused; on disk those files would pile up until restart, in memory the LRU drops them.
     isrFlushToDisk: false,
   },

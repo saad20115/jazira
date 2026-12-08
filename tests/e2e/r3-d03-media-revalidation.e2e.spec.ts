@@ -62,7 +62,18 @@ test.describe('R-3 D-03 — a media edit reaches the page that embeds it', () =>
       await expect(page.locator(`img[alt="${originalAlt}"]`).first()).toBeAttached()
 
       await setAlt(editedAlt)
-      await page.goto(projectUrl, { waitUntil: 'load' })
+      const savedAt = Date.now()
+      const afterEdit = await page.goto(projectUrl, { waitUntil: 'load' })
+      // V-R3-1 diagnostics: what served the read, and how long after the save.
+      test.info().annotations.push({
+        type: 'read-after-alt-edit',
+        description: JSON.stringify({
+          msSinceSave: Date.now() - savedAt,
+          status: afterEdit?.status() ?? null,
+          xNextjsCache: afterEdit?.headers()['x-nextjs-cache'] ?? null,
+          cacheControl: afterEdit?.headers()['cache-control'] ?? null,
+        }),
+      })
       await expect(page.locator(`img[alt="${editedAlt}"]`).first()).toBeAttached()
     } finally {
       await setAlt(originalAlt)

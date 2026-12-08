@@ -16,12 +16,12 @@ vi.mock('next/cache', () => ({
 
 import { safeRevalidateTag } from '@/hooks/revalidate'
 
+import { setCmsCacheImplementation, withCmsCache } from '@/lib/cms/client'
 import {
   advanceCmsCacheEpoch,
   cmsCacheEpochKey,
   withCmsCacheEpochsAfterCommit,
-} from './cacheEpochs'
-import { setCmsCacheImplementation, withCmsCache } from './client'
+} from '@/lib/cms/tags'
 
 /**
  * R-3 / V-R3-1: a read that started before a save must never be what a read after the save gets,
@@ -36,7 +36,7 @@ function deferred(): { promise: Promise<void>; release: () => void } {
 }
 
 /**
- * A data cache that, like Next's under the two failure modes in `cacheEpochs.ts`, keeps whatever a
+ * A data cache that, like Next's under the two failure modes in `src/lib/cms/tags.ts`, keeps whatever a
  * read wrote last for a key and serves it as valid. Only the key can tell an old read from a new one.
  */
 function installKeyOnlyCache(): Map<string, unknown> {
@@ -156,7 +156,7 @@ describe('R-3 V-R3-1 — CMS cache keys follow the content behind them', () => {
     advanceCmsCacheEpoch('global:header')
     const here = cmsCacheEpochKey(['global:header'])
     vi.resetModules()
-    const otherBundle = await import('./cacheEpochs')
+    const otherBundle = await import('@/lib/cms/tags')
     expect(otherBundle.cmsCacheEpochKey(['global:header'])).toBe(here)
   })
 
@@ -177,7 +177,7 @@ describe('R-3 V-R3-1 — CMS cache keys follow the content behind them', () => {
   })
 
   it('the data cache keeps entries in memory only, so unused keys do not pile up on disk', async () => {
-    const { default: nextConfig } = await import('../../../next.config')
+    const { default: nextConfig } = await import('../next.config')
     expect(nextConfig.experimental?.isrFlushToDisk).toBe(false)
   })
 })

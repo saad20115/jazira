@@ -71,6 +71,7 @@ test.describe('P3-T6 — Services Page, Service Detail, PageHeader & ApprovedMat
     const origGcStatus = gcDoc._status ?? 'draft'
     const origMepStatus = mepDoc._status ?? 'draft'
 
+    let savedAt = Date.now()
     try {
       // Ensure general-contracting is unpublished and mep-works is published. Since F-1 (owner
       // 2026-11-08) the seed publishes every service, so this branch runs: the update is made
@@ -94,8 +95,19 @@ test.describe('P3-T6 — Services Page, Service Detail, PageHeader & ApprovedMat
           data: { _status: 'published' },
         })
       }
+      savedAt = Date.now()
 
       const draftNotFoundRes = await page.goto('/en/services/general-contracting')
+      // V-R3-1 diagnostics: what served the read, and how long after the save.
+      test.info().annotations.push({
+        type: 'read-after-unpublish',
+        description: JSON.stringify({
+          msSinceSave: Date.now() - savedAt,
+          status: draftNotFoundRes?.status() ?? null,
+          xNextjsCache: draftNotFoundRes?.headers()['x-nextjs-cache'] ?? null,
+          cacheControl: draftNotFoundRes?.headers()['cache-control'] ?? null,
+        }),
+      })
       expect(draftNotFoundRes?.status()).toBe(404)
 
       const publishedEnRes = await page.goto('/en/services/mep-works')

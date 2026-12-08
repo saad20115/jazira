@@ -69,7 +69,7 @@ async function runAllWith(context: PublicDraftContext): Promise<void> {
   await cmsFind({ collection: 'projects', limit: 1 }, context)
   await cmsFindAllSmallCollection({ collection: 'services' }, context)
   await cmsFindByID({ collection: 'projects', id: 1 }, context)
-  await cmsFindGlobal({ slug: 'header' }, context)
+  await cmsFindGlobal({ slug: 'navigation' }, context)
 }
 
 describe('R-3 C-07 Z6 — a made-up draft context never reads drafts', () => {
