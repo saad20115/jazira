@@ -52,6 +52,39 @@ function getReducedMotionServerSnapshot(): boolean {
   return false
 }
 
+function subscribeObserverSupport(): () => void {
+  return () => {}
+}
+
+function getObserverSupportSnapshot(): boolean {
+  return typeof IntersectionObserver !== 'undefined'
+}
+
+function getObserverSupportServerSnapshot(): boolean {
+  return true
+}
+
+export interface TeamCardEnteredInput {
+  animateOnScroll: boolean
+  prefersReducedMotion: boolean
+  hasEntered: boolean
+  observerSupported: boolean
+}
+
+/**
+ * Audit C-02 (§20 progressive enhancement): a scroll-animated card counts as entered unless the
+ * reveal can actually run. Without `IntersectionObserver` (or with reduced motion) it is entered at
+ * once; the CSS hides a pending card only under `html[data-motion="on"]`.
+ */
+export function isTeamCardContentEntered({
+  animateOnScroll,
+  prefersReducedMotion,
+  hasEntered,
+  observerSupported,
+}: TeamCardEnteredInput): boolean {
+  return !animateOnScroll || prefersReducedMotion || hasEntered || !observerSupported
+}
+
 /**
  * Figma component `TeamCard` (`150:596`, `design/context/components/team-card.md`).
  * Renders a `264×340` executive leadership portrait card with `Default`, `Hover`, and `Enter 1`..`Enter 5`
@@ -73,6 +106,11 @@ export function TeamCard({
     getReducedMotionSnapshot,
     getReducedMotionServerSnapshot,
   )
+  const observerSupported = useSyncExternalStore(
+    subscribeObserverSupport,
+    getObserverSupportSnapshot,
+    getObserverSupportServerSnapshot,
+  )
   const [hasEntered, setHasEntered] = useState<boolean>(!animateOnScroll)
 
   useEffect(() => {
@@ -88,12 +126,12 @@ export function TeamCard({
   }, [animateOnScroll, enterDelayMs])
 
   useEffect(() => {
-    if (!animateOnScroll || prefersReducedMotion || hasEntered) {
+    if (!animateOnScroll || prefersReducedMotion || hasEntered || !observerSupported) {
       return
     }
 
     const node = cardRef.current
-    if (!node || typeof IntersectionObserver === 'undefined') {
+    if (!node) {
       return
     }
 
@@ -114,9 +152,14 @@ export function TeamCard({
     return () => {
       observer.disconnect()
     }
-  }, [animateOnScroll, prefersReducedMotion, hasEntered])
+  }, [animateOnScroll, prefersReducedMotion, hasEntered, observerSupported])
 
-  const effectiveEntered = !animateOnScroll || prefersReducedMotion || hasEntered
+  const effectiveEntered = isTeamCardContentEntered({
+    animateOnScroll,
+    prefersReducedMotion,
+    hasEntered,
+    observerSupported,
+  })
   const stateClass = STATE_CLASS_MAP[state]
   const scrollClass = animateOnScroll
     ? effectiveEntered

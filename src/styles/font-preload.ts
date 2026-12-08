@@ -1,115 +1,48 @@
 import 'server-only'
 
-import fs from 'node:fs'
 import path from 'node:path'
 
 import type { SupportedLocale } from '@/i18n'
 
-export interface LocaleFontPreloadMap {
-  ar: string[]
-  en: string[]
-}
+import {
+  extractLocaleFontPreloadsFromCss,
+  type LocaleFontPreloadMap,
+  readFontPreloadManifest,
+} from './font-preload-manifest'
 
-let cachedFontPreloadMap: LocaleFontPreloadMap | null = null
+export { extractLocaleFontPreloadsFromCss, type LocaleFontPreloadMap }
 
 /**
- * Extracts locale-specific `.woff2` font preload URLs from built `@font-face` CSS rules (`R-11`):
- * - `ar`: `Noto Kufi Arabic` normal weight(s) in the Arabic unicode range (`U+6??` / `U+0600`)
- * - `en`: `Poppins` normal weights (`400`, `500`, `600`, `700`) in the Latin unicode range (`U+??` / `U+0000`)
+ * Returns a per-locale lookup over the build-time list (audit C-05). `load` runs once per process,
+ * on the first call; a missing or unreadable list is logged once and then renders no preloads (the
+ * build itself refuses to produce an empty list). Nothing is scanned per request.
  */
-export function extractLocaleFontPreloadsFromCss(cssContent: string): LocaleFontPreloadMap {
-  const arSet = new Set<string>()
-  const enSet = new Set<string>()
-
-  const fontFaceBlocks = cssContent.match(/@font-face\s*\{[^}]+\}/g) ?? []
-  for (const block of fontFaceBlocks) {
-    if (!/font-style\s*:\s*normal/i.test(block)) {
-      continue
-    }
-    const urlMatch = block.match(
-      /url\((?:['"]?)(?:\.\.\/media\/|\/_next\/static\/media\/)([^)'"]+\.woff2)(?:['"]?)\)/i,
-    )
-    if (!urlMatch || !urlMatch[1]) {
-      continue
-    }
-    const href = `/_next/static/media/${urlMatch[1]}`
-
-    if (/font-family\s*:\s*['"]?Noto Kufi Arabic['"]?(?:[;}]|$)/i.test(block)) {
-      if (/unicode-range\s*:[^;]*(?:U\+6\?\?|U\+0600)/i.test(block)) {
-        arSet.add(href)
-      }
-    } else if (/font-family\s*:\s*['"]?Poppins['"]?(?:[;}]|$)/i.test(block)) {
-      if (
-        /unicode-range\s*:[^;]*(?:U\+\?\?|U\+0000)/i.test(block) &&
-        (!/font-weight\s*:/i.test(block) || /font-weight\s*:\s*(?:400|700)\b/i.test(block))
-      ) {
-        enSet.add(href)
+export function createLocaleFontPreloader(
+  load: () => LocaleFontPreloadMap,
+): (locale: SupportedLocale) => string[] {
+  let map: LocaleFontPreloadMap | null = null
+  return (locale) => {
+    if (map === null) {
+      try {
+        map = load()
+      } catch (error) {
+        map = { ar: [], en: [] }
+        const reason = error instanceof Error ? error.message : String(error)
+        console.error(
+          `[font-preload] the build-time font preload list could not be read (${reason}); pages render without font preloads (audit C-05).`,
+        )
       }
     }
+    return map[locale]
   }
-
-  return {
-    ar: [...arSet],
-    en: [...enSet],
-  }
-}
-
-function getLocaleFontPreloadMap(): LocaleFontPreloadMap {
-  if (
-    cachedFontPreloadMap &&
-    (cachedFontPreloadMap.ar.length > 0 || cachedFontPreloadMap.en.length > 0)
-  ) {
-    return cachedFontPreloadMap
-  }
-
-  const arSet = new Set<string>()
-  const enSet = new Set<string>()
-
-  const candidateDirs = [
-    path.resolve('.next/static/chunks'),
-    path.resolve('.next/dev/static/chunks'),
-  ]
-
-  for (const dirPath of candidateDirs) {
-    if (!fs.existsSync(dirPath)) {
-      continue
-    }
-    try {
-      const entries = fs.readdirSync(dirPath)
-      for (const entry of entries) {
-        if (!entry.endsWith('.css')) {
-          continue
-        }
-        const cssContent = fs.readFileSync(path.join(dirPath, entry), 'utf8')
-        const extracted = extractLocaleFontPreloadsFromCss(cssContent)
-        for (const href of extracted.ar) {
-          arSet.add(href)
-        }
-        for (const href of extracted.en) {
-          enSet.add(href)
-        }
-      }
-    } catch {
-      // Ignore read errors when .next is not yet built
-    }
-  }
-
-  const result: LocaleFontPreloadMap = {
-    ar: [...arSet],
-    en: [...enSet],
-  }
-  if (result.ar.length > 0 || result.en.length > 0) {
-    cachedFontPreloadMap = result
-  }
-  return result
 }
 
 /**
- * Returns locale-specific `.woff2` font preload URLs for the active locale (`R-11`, `R-3`).
- * Rendered by `LocaleRootLayout` immediately after `<head>` stylesheets so render-blocking CSS
- * is fetched first on the initial connection while the active locale font preloads in parallel.
+ * Locale-specific `.woff2` font preload URLs for the active locale (`R-11`, `R-3`), from the list
+ * `next build` wrote to `.next/static/aljazira-font-preloads.json` (`src/styles/font-preload-manifest.ts`).
+ * Rendered by `LocaleRootLayout` after the `<head>` stylesheets so render-blocking CSS is fetched
+ * first while the active locale font preloads in parallel.
  */
-export function preloadLocaleFonts(locale: SupportedLocale): string[] {
-  const map = getLocaleFontPreloadMap()
-  return map[locale]
-}
+export const preloadLocaleFonts = createLocaleFontPreloader(() =>
+  readFontPreloadManifest(path.join(/* turbopackIgnore: true */ process.cwd(), '.next')),
+)

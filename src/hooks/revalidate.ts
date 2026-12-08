@@ -9,6 +9,7 @@ import type {
 } from 'payload'
 
 import {
+  advanceCmsCacheEpoch,
   buildCollectionTags,
   buildGlobalTags,
   REVALIDATE_LOCALES,
@@ -71,6 +72,9 @@ function handleRevalidateError(
 }
 
 export function safeRevalidateTag(tag: string, logger?: MinimalLogger): void {
+  // R-3 / V-R3-1: reads cached under the tag's earlier epochs are never used again, whatever time
+  // stamp Next gave them (see src/lib/cms/tags.ts).
+  advanceCmsCacheEpoch(tag)
   try {
     revalidateTag(tag, { expire: 0 })
   } catch (err) {

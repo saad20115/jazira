@@ -22,6 +22,7 @@ vi.mock('next/cache', () => ({
 import { env } from '@/env'
 
 import { CMS_CACHE_MAX_AGE_SECONDS, cmsCacheScope } from './cacheScope'
+import { cmsCacheEpochKey } from './tags'
 import { withCmsCache } from './client'
 
 describe('P10-2: a CMS cache entry cannot outlive the data it was read from', () => {
@@ -38,7 +39,7 @@ describe('P10-2: a CMS cache entry cannot outlive the data it was read from', ()
     expect(cmsCacheScope('not a url')).toBe('db:unparsed')
   })
 
-  it('every cached CMS read carries the database scope, its tags and a bounded lifetime', async () => {
+  it('every cached CMS read carries the database scope, its tag epochs, its tags and a bounded lifetime', async () => {
     const read = withCmsCache(
       () => Promise.resolve(null),
       ['cms-service-by-slug', 'en', 'general-contracting'],
@@ -49,6 +50,7 @@ describe('P10-2: a CMS cache entry cannot outlive the data it was read from', ()
       {
         keyParts: [
           cmsCacheScope(env.DATABASE_URL),
+          cmsCacheEpochKey(['doc:services:general-contracting']),
           'cms-service-by-slug',
           'en',
           'general-contracting',

@@ -75,8 +75,15 @@
 
 /* Entrance states matching Figma `150:596` (`Enter 1` .. `Enter 5`):
  * Outer navy-950 card stays visible while `.content` fades up 28px. */
-.stateEnter1 .content,
-.scrollPending .content {
+.stateEnter1 .content {
+  opacity: 0;
+  transform: translateY(28px);
+}
+
+/* Audit C-02 (§20): the scroll-pending state hides the card only once the motion controller has
+ * turned motion on (JavaScript ran, `IntersectionObserver` exists, reduced motion is off). Without
+ * JavaScript or without the observer the portrait stays visible. */
+:global(html[data-motion='on']) .scrollPending .content {
   opacity: 0;
   transform: translateY(28px);
 }

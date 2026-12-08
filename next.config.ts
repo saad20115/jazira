@@ -3,6 +3,8 @@ import type { NextConfig } from 'next'
 import path from 'path'
 import { fileURLToPath } from 'url'
 
+import { writeFontPreloadManifest } from './src/styles/font-preload-manifest'
+
 const __filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(__filename)
 
@@ -43,9 +45,22 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   experimental: {
     globalNotFound: true,
+    // R-3 / V-R3-1: the data cache stays in memory (an LRU bounded by `cacheMaxMemorySize`). The CMS
+    // cache keys carry per-tag epochs (src/lib/cms/tags.ts), so each save leaves the earlier
+    // keys unused; on disk those files would pile up until restart, in memory the LRU drops them.
+    isrFlushToDisk: false,
   },
   outputFileTracingExcludes: {
     '*': ['./media/**', './videos/**', './quote-attachments/**', './storage/**'],
+  },
+  // Audit C-05: the per-locale font preload list is written once per build, after the CSS is
+  // emitted, into `.next/static/` (copied with the static files in a standalone deploy) and read by
+  // the layout at run time (`src/styles/font-preload.ts`).
+  compiler: {
+    runAfterProductionCompile: ({ distDir }) => {
+      writeFontPreloadManifest(distDir)
+      return Promise.resolve()
+    },
   },
   images: {
     remotePatterns: [],

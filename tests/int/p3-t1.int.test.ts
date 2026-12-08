@@ -52,6 +52,7 @@ import {
   MAX_CMS_QUERY_LIMIT,
   resolvePublicDraftFlag,
 } from '../../src/lib/cms'
+import { setCmsCacheImplementation } from '../../src/lib/cms/client'
 import { getPreviewSecret } from '../../src/lib/preview'
 import type { Service, User } from '../../src/payload-types'
 import payloadConfig from '../../src/payload.config'
@@ -68,6 +69,9 @@ describe(
   { shuffle: false },
   () => {
     beforeAll(async () => {
+      // Audit C-08: outside a Next server there is no data cache; this test runtime injects a
+      // pass-through explicitly instead of relying on a swallowed `unstable_cache` error.
+      setCmsCacheImplementation((read) => () => read())
       const { assertTestDatabaseIsolation } = await import('./_helpers/testDbIsolation')
       assertTestDatabaseIsolation()
       payload = await getPayload({ config: payloadConfig })
@@ -123,6 +127,7 @@ describe(
     })
 
     afterAll(async () => {
+      setCmsCacheImplementation(null)
       if (createdDraftOnlyServiceId !== null) {
         await payload
           .delete({
