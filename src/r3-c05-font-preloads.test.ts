@@ -104,6 +104,22 @@ describe('R-3 C-05 — font preloads come from a build-time list', () => {
 
   it('next.config runs the build step after the production compile', async () => {
     const { default: nextConfig } = await import('../next.config')
-    expect(typeof nextConfig.compiler?.runAfterProductionCompile).toBe('function')
+    const afterCompile = nextConfig.compiler?.runAfterProductionCompile
+    if (typeof afterCompile !== 'function') {
+      throw new Error('next.config has no compiler.runAfterProductionCompile')
+    }
+    // V-R3-2: the hook itself must write the list into the build output it is given.
+    const distDir = makeDistDir({ 'a.css': BUILT_CSS })
+    await afterCompile({ distDir, projectDir: process.cwd() })
+    expect(readFontPreloadManifest(distDir)).toEqual({
+      ar: ['/_next/static/media/kufi-ar.s.woff2'],
+      en: ['/_next/static/media/poppins-400.s.woff2', '/_next/static/media/poppins-700.s.woff2'],
+    })
+    // and it fails the build when the CSS yields no list.
+    await expect(
+      Promise.resolve().then(() =>
+        afterCompile({ distDir: makeDistDir({ 'a.css': '.x{color:red}' }), projectDir: process.cwd() }),
+      ),
+    ).rejects.toThrow()
   })
 })

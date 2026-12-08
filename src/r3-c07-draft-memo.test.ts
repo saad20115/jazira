@@ -112,6 +112,7 @@ import LocaleRootLayout, {
 import LocaleHomePage, {
   generateMetadata as generateHomeMetadata,
 } from '@/app/(frontend)/[locale]/page'
+import { resolvePublicDraftContext } from '@/lib/cms/client'
 
 async function renderOneDraftRequest(): Promise<void> {
   requestStore = new Map()
@@ -148,6 +149,20 @@ describe('R-3 C-07 — per-request memoisation in draft preview', () => {
     for (const [slug, count] of perSlug) {
       expect(count, slug).toBe(1)
     }
+  })
+
+  it('the draft context itself is resolved once per request (V-R3-2), not only the session', async () => {
+    requestStore = new Map()
+    requestHeaders = new Headers({ cookie: 'payload-token=test-token' })
+    const first = await resolvePublicDraftContext()
+    const second = await resolvePublicDraftContext()
+    expect(first.draft).toBe(true)
+    expect(second).toBe(first)
+
+    requestStore = new Map()
+    const nextRequest = await resolvePublicDraftContext()
+    expect(nextRequest.draft).toBe(true)
+    expect(nextRequest).not.toBe(first)
   })
 
   it('a second request resolves the session again (the memo is per request, never shared)', async () => {
