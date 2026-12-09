@@ -30,14 +30,17 @@ import {
   ShaderMaterial,
   type Texture,
   Vector4,
-  type WebGLRenderer,
 } from 'three'
 
-/** The renderer calls the history uses (a structural subset, so a test can stand in for it). */
-export type HistoryRenderer = Pick<
-  WebGLRenderer,
-  'autoClear' | 'copyFramebufferToTexture' | 'getCurrentViewport' | 'render'
->
+/** The renderer calls the history uses (a structural subset of `WebGLRenderer`, so a test can stand in). */
+export interface HistoryRenderer {
+  autoClear: boolean
+  copyFramebufferToTexture: (texture: FramebufferTexture) => void
+  getCurrentViewport: (target: Vector4) => Vector4
+  getContext: () => { TEXTURE0: number }
+  render: (scene: Scene, camera: OrthographicCamera) => void
+  state: { activeTexture: (slot: number) => void }
+}
 
 export interface TurntableHistory {
   /** Call right after a frame is drawn to the canvas: `blend` when the turntable is the only motion. */
@@ -89,6 +92,16 @@ export function createTurntableHistory(
   let historyTexture: FramebufferTexture | null = null
   let frameTexture: FramebufferTexture | null = null
   let valid = false
+  /**
+   * `copyFramebufferToTexture` copies into the texture on the ACTIVE unit, and three skips the unit
+   * switch when the texture is already cached on unit 0. After the mix pass unit 1 (the frame) is
+   * active while the history is cached on unit 0, so the history copy landed in the frame texture
+   * and the history went stale (ghost copies). Unit 0 is made active before every copy.
+   */
+  const copyInto = (texture: FramebufferTexture): void => {
+    renderer.state.activeTexture(renderer.getContext().TEXTURE0)
+    renderer.copyFramebufferToTexture(texture)
+  }
 
   const afterDraw = (blend: boolean): void => {
     if (!blend) {
@@ -114,13 +127,13 @@ export function createTurntableHistory(
       valid = false
     }
     if (valid) {
-      renderer.copyFramebufferToTexture(frameTexture)
+      copyInto(frameTexture)
       const autoClear = renderer.autoClear
       renderer.autoClear = false
       renderer.render(scene, camera)
       renderer.autoClear = autoClear
     }
-    renderer.copyFramebufferToTexture(historyTexture)
+    copyInto(historyTexture)
     valid = true
   }
 

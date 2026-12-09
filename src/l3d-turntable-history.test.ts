@@ -13,15 +13,29 @@ import { createTurntableHistory } from './components/systems3d/viewer/turntableH
 function fakeRenderer(css: number, ratio: number) {
   const buffer = Math.floor(css * ratio)
   const viewport = Math.round(css * ratio)
-  const copies: { width: number; height: number; texture: FramebufferTexture }[] = []
+  const TEXTURE0 = 0x84c0
+  // three 0.186.1 copies into the texture on the active unit; the mix pass leaves unit 1 active.
+  let activeUnit = TEXTURE0
+  const copies: { width: number; height: number; texture: FramebufferTexture; unit: number }[] = []
   const draws: { history: unknown; current: unknown; autoClear: boolean }[] = []
   const renderer = {
     autoClear: true,
     getCurrentViewport: (target: Vector4) => target.set(0, 0, viewport, viewport),
     // Present so a buffer-sized history (the V-L3D-1 code) runs and is caught by the assertions.
     getDrawingBufferSize: (target: Vector2) => target.set(buffer, buffer),
+    getContext: () => ({ TEXTURE0 }),
+    state: {
+      activeTexture: (slot: number) => {
+        activeUnit = slot
+      },
+    },
     copyFramebufferToTexture: (texture: FramebufferTexture) => {
-      copies.push({ width: texture.image.width, height: texture.image.height, texture })
+      copies.push({
+        width: texture.image.width,
+        height: texture.image.height,
+        texture,
+        unit: activeUnit - TEXTURE0,
+      })
     },
     render: (scene: Scene) => {
       const quad = scene.children[0] as Object3D & {
@@ -29,6 +43,8 @@ function fakeRenderer(css: number, ratio: number) {
       }
       const { history, current } = quad.material.uniforms
       draws.push({ history: history.value, current: current.value, autoClear: renderer.autoClear })
+      // history on unit 0, frame on unit 1: three leaves the last bound unit active.
+      activeUnit = TEXTURE0 + 1
     },
   }
   return { renderer, copies, draws, buffer, viewport }
@@ -53,6 +69,14 @@ describe('turntable history (V-L3D-1)', () => {
     expect(copies[2]?.texture).toBe(copies[0]?.texture)
     expect(draws[0]?.autoClear).toBe(false)
     expect(renderer.autoClear).toBe(true)
+    history.dispose()
+  })
+
+  it('every copy lands on unit 0, also right after the mix pass left unit 1 active', () => {
+    const { renderer, copies } = fakeRenderer(600, 1)
+    const history = createTurntableHistory(renderer, 0.25)
+    for (let i = 0; i < 4; i += 1) history.afterDraw(true)
+    expect(copies.map(({ unit }) => unit)).toEqual([0, 0, 0, 0, 0, 0, 0])
     history.dispose()
   })
 
