@@ -213,6 +213,12 @@ export const LIVE_LOOK: LiveLook = {
 /** V-2: anisotropic filtering of the façade emissive (window) textures, capped by the GPU. */
 export const FACADE_ANISOTROPY = 16
 
+/**
+ * Owner note 2026-12-09: weight of the new frame while the idle turntable is the only motion
+ * (`viewer/turntableHistory.ts`); the rest is the previous result, which settles edge flicker.
+ */
+export const TURNTABLE_HISTORY_WEIGHT = 0.25
+
 /** Device-pixel-ratio caps (`handoff/tasks/P3-T5.md` §8). */
 export const DPR_CAP = { desktop: 1.5, mobile: 1.25 } as const
 

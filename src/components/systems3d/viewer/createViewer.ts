@@ -87,6 +87,7 @@ import {
   MODEL_FILES,
   type ModelTier,
   PMREM,
+  TURNTABLE_HISTORY_WEIGHT,
 } from '../renderContract'
 import { type ViewerFailure, ViewerStartError } from './failure'
 import { inlineBasisuPlugin } from './inlineBasisuPlugin'
@@ -113,6 +114,7 @@ import {
   yieldToMain,
 } from './precompile'
 import { createSystemStage, type ProjectedLabel } from './systemStage'
+import { createTurntableHistory } from './turntableHistory'
 import { UrlWorkerKTX2Loader } from './UrlWorkerKTX2Loader'
 
 export type { ViewerFailure } from './failure'
@@ -1278,7 +1280,10 @@ async function startViewer(options: ViewerOptions): Promise<ViewerHandle> {
   }
 
   let lowTier = false
-  const draw = (): void => {
+  const turntableHistory = createTurntableHistory(renderer, TURNTABLE_HISTORY_WEIGHT)
+  disposables.push(turntableHistory)
+  /** `blend`: the idle turntable is the only motion, so the frame settles into the last one. */
+  const draw = (blend = false): void => {
     // O-15: the sheen's key direction in view space, for this frame's camera.
     camera.updateMatrixWorld()
     keySheenDirection.value.copy(keyToLight).transformDirection(camera.matrixWorldInverse)
@@ -1287,6 +1292,7 @@ async function startViewer(options: ViewerOptions): Promise<ViewerHandle> {
     } else {
       renderer.render(scene, camera)
     }
+    turntableHistory.afterDraw(blend)
   }
 
   // Orbit controls: off until the visitor activates the card (no scroll hijack).
@@ -1465,16 +1471,19 @@ async function startViewer(options: ViewerOptions): Promise<ViewerHandle> {
     if (controls.enabled && controls.update(dt)) {
       again = true
     }
+    // Owner note 2026-12-09: only the turntable moves (no flight, ease-back, drag or damping).
+    const turntableOnly = !again && !holding
     if (camera.position.y < cameraLimits.minCameraHeight) {
       camera.position.y = cameraLimits.minCameraHeight
       camera.lookAt(controls.target)
     }
-    if (mayTurn(now)) {
+    const turning = mayTurn(now)
+    if (turning) {
       setTurntableAngle(advanceTurntable(turntableAngle, turntable.rpm, dt))
       again = true
     }
     try {
-      draw()
+      draw(turning && turntableOnly)
     } catch {
       fail('render-error')
       return
