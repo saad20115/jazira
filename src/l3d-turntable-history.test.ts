@@ -14,7 +14,7 @@ function fakeRenderer(css: number, ratio: number) {
   const buffer = Math.floor(css * ratio)
   const viewport = Math.round(css * ratio)
   const copies: { width: number; height: number; texture: FramebufferTexture }[] = []
-  const draws: { history: unknown; autoClear: boolean }[] = []
+  const draws: { history: unknown; current: unknown; autoClear: boolean }[] = []
   const renderer = {
     autoClear: true,
     getCurrentViewport: (target: Vector4) => target.set(0, 0, viewport, viewport),
@@ -25,9 +25,10 @@ function fakeRenderer(css: number, ratio: number) {
     },
     render: (scene: Scene) => {
       const quad = scene.children[0] as Object3D & {
-        material: { uniforms: { history: { value: unknown } } }
+        material: { uniforms: { history: { value: unknown }; current: { value: unknown } } }
       }
-      draws.push({ history: quad.material.uniforms.history.value, autoClear: renderer.autoClear })
+      const { history, current } = quad.material.uniforms
+      draws.push({ history: history.value, current: current.value, autoClear: renderer.autoClear })
     },
   }
   return { renderer, copies, draws, buffer, viewport }
@@ -40,13 +41,16 @@ describe('turntable history (V-L3D-1)', () => {
     const history = createTurntableHistory(renderer, 0.25)
     history.afterDraw(true)
     history.afterDraw(true)
+    // Frame 1 copies the history; frame 2 copies the frame, mixes, and copies the next history.
     expect(copies.map(({ width, height }) => [width, height])).toEqual([
       [448, 448],
       [448, 448],
+      [448, 448],
     ])
-    // The second frame blends the history the first one copied, drawn over the frame (no clear).
     expect(draws).toHaveLength(1)
     expect(draws[0]?.history).toBe(copies[0]?.texture)
+    expect(draws[0]?.current).toBe(copies[1]?.texture)
+    expect(copies[2]?.texture).toBe(copies[0]?.texture)
     expect(draws[0]?.autoClear).toBe(false)
     expect(renderer.autoClear).toBe(true)
     history.dispose()

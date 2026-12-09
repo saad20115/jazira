@@ -7,7 +7,13 @@
  * ease-back) draws plain frames and drops the history, so nothing trails.
  *
  * The blend runs on the drawn canvas (premultiplied RGBA, after tone mapping), after the scene or
- * the composer has drawn to it, so it is the same for every tier.
+ * the composer has drawn to it, so it is the same for every tier. The frame is copied out, mixed with
+ * the history in a shader and written back in place (`NoBlending`), then copied as the next history.
+ *
+ * V-L3D-2 (M-281): in 8 bits `h + w · (c − h)` stops moving within about 2 levels of `c` (with
+ * w = 0.25, 1.5 rounds back to 2), so a swept edge left a faint permanent residue (alpha 1–3 over
+ * the sky). Within `SNAP` of the frame on every channel the frame is taken as it is; channels move
+ * together, so the result stays premultiplied.
  *
  * V-L3D-1 (M-281): three floors the canvas (`canvas.width = floor(css · ratio)`) but rounds the
  * viewport (`round(css · ratio)`), so at 447.5 px the buffer is 447 and the viewport 448. The
@@ -15,11 +21,9 @@
  * i is pixel i, and the column / row past the buffer is never on screen.
  */
 import {
-  ConstantAlphaFactor,
-  CustomBlending,
   FramebufferTexture,
   Mesh,
-  OneFactor,
+  NoBlending,
   OrthographicCamera,
   PlaneGeometry,
   Scene,
@@ -41,13 +45,17 @@ export interface TurntableHistory {
   dispose: () => void
 }
 
+/** Within this many 8-bit levels of the frame on every channel, the frame is shown as it is. */
+const SNAP_LEVELS = 2.5
+
 export function createTurntableHistory(
   renderer: HistoryRenderer,
   weight: number,
 ): TurntableHistory {
   const history: { value: Texture | null } = { value: null }
+  const current: { value: Texture | null } = { value: null }
   const material = new ShaderMaterial({
-    uniforms: { history, keep: { value: 1 - weight } },
+    uniforms: { history, current, weight: { value: weight }, snap: { value: SNAP_LEVELS / 255 } },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
       void main() {
@@ -56,16 +64,17 @@ export function createTurntableHistory(
       }`,
     fragmentShader: /* glsl */ `
       uniform sampler2D history;
-      uniform float keep;
+      uniform sampler2D current;
+      uniform float weight;
+      uniform float snap;
       varying vec2 vUv;
       void main() {
-        gl_FragColor = texture2D(history, vUv) * keep;
+        vec4 frame = texture2D(current, vUv);
+        vec4 mixed = mix(texture2D(history, vUv), frame, weight);
+        vec4 gap = abs(frame - mixed);
+        gl_FragColor = max(max(gap.r, gap.g), max(gap.b, gap.a)) < snap ? frame : mixed;
       }`,
-    // dst = frame · w + history · (1 − w), on all four (premultiplied) channels.
-    blending: CustomBlending,
-    blendSrc: OneFactor,
-    blendDst: ConstantAlphaFactor,
-    blendAlpha: weight,
+    blending: NoBlending,
     depthTest: false,
     depthWrite: false,
     toneMapped: false,
@@ -77,7 +86,8 @@ export function createTurntableHistory(
   scene.add(quad)
   const camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
   const viewport = new Vector4()
-  let texture: FramebufferTexture | null = null
+  let historyTexture: FramebufferTexture | null = null
+  let frameTexture: FramebufferTexture | null = null
   let valid = false
 
   const afterDraw = (blend: boolean): void => {
@@ -89,26 +99,36 @@ export function createTurntableHistory(
     renderer.getCurrentViewport(viewport)
     const width = viewport.z
     const height = viewport.w
-    if (!texture || texture.image.width !== width || texture.image.height !== height) {
-      texture?.dispose()
-      texture = new FramebufferTexture(width, height)
-      history.value = texture
+    if (
+      !historyTexture ||
+      !frameTexture ||
+      historyTexture.image.width !== width ||
+      historyTexture.image.height !== height
+    ) {
+      historyTexture?.dispose()
+      frameTexture?.dispose()
+      historyTexture = new FramebufferTexture(width, height)
+      frameTexture = new FramebufferTexture(width, height)
+      history.value = historyTexture
+      current.value = frameTexture
       valid = false
     }
     if (valid) {
+      renderer.copyFramebufferToTexture(frameTexture)
       const autoClear = renderer.autoClear
       renderer.autoClear = false
       renderer.render(scene, camera)
       renderer.autoClear = autoClear
     }
-    renderer.copyFramebufferToTexture(texture)
+    renderer.copyFramebufferToTexture(historyTexture)
     valid = true
   }
 
   return {
     afterDraw,
     dispose: () => {
-      texture?.dispose()
+      historyTexture?.dispose()
+      frameTexture?.dispose()
       geometry.dispose()
       material.dispose()
     },
