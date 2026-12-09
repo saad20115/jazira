@@ -1467,12 +1467,15 @@ async function startViewer(options: ViewerOptions): Promise<ViewerHandle> {
     const dt = lastDrawAt === null ? 0 : Math.min((now - lastDrawAt) / 1000, 0.1)
     lastDrawAt = now
     let again = stage.step(now, dt)
+    // Owner note 2026-12-09: the stage is at rest (no flight or ease-back) and nothing is held. Input
+    // already stops the turntable for `resumeAfterS`, so the controls' damping is not checked here: by
+    // the resume it only reports sub-pixel residue on alternate frames, which dropped the history
+    // every other frame (V-L3D-3).
+    const turntableOnly = !again && !holding
     controls.enabled = active && !stage.moving
     if (controls.enabled && controls.update(dt)) {
       again = true
     }
-    // Owner note 2026-12-09: only the turntable moves (no flight, ease-back, drag or damping).
-    const turntableOnly = !again && !holding
     if (camera.position.y < cameraLimits.minCameraHeight) {
       camera.position.y = cameraLimits.minCameraHeight
       camera.lookAt(controls.target)

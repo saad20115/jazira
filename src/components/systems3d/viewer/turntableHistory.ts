@@ -8,6 +8,11 @@
  *
  * The blend runs on the drawn canvas (premultiplied RGBA, after tone mapping), after the scene or
  * the composer has drawn to it, so it is the same for every tier.
+ *
+ * V-L3D-1 (M-281): three floors the canvas (`canvas.width = floor(css · ratio)`) but rounds the
+ * viewport (`round(css · ratio)`), so at 447.5 px the buffer is 447 and the viewport 448. The
+ * history is therefore sized to the viewport, the space the scene and the quad are drawn in: texel
+ * i is pixel i, and the column / row past the buffer is never on screen.
  */
 import {
   ConstantAlphaFactor,
@@ -20,9 +25,15 @@ import {
   Scene,
   ShaderMaterial,
   type Texture,
-  Vector2,
+  Vector4,
   type WebGLRenderer,
 } from 'three'
+
+/** The renderer calls the history uses (a structural subset, so a test can stand in for it). */
+export type HistoryRenderer = Pick<
+  WebGLRenderer,
+  'autoClear' | 'copyFramebufferToTexture' | 'getCurrentViewport' | 'render'
+>
 
 export interface TurntableHistory {
   /** Call right after a frame is drawn to the canvas: `blend` when the turntable is the only motion. */
@@ -30,7 +41,10 @@ export interface TurntableHistory {
   dispose: () => void
 }
 
-export function createTurntableHistory(renderer: WebGLRenderer, weight: number): TurntableHistory {
+export function createTurntableHistory(
+  renderer: HistoryRenderer,
+  weight: number,
+): TurntableHistory {
   const history: { value: Texture | null } = { value: null }
   const material = new ShaderMaterial({
     uniforms: { history, keep: { value: 1 - weight } },
@@ -62,7 +76,7 @@ export function createTurntableHistory(renderer: WebGLRenderer, weight: number):
   const scene = new Scene()
   scene.add(quad)
   const camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
-  const size = new Vector2()
+  const viewport = new Vector4()
   let texture: FramebufferTexture | null = null
   let valid = false
 
@@ -71,10 +85,13 @@ export function createTurntableHistory(renderer: WebGLRenderer, weight: number):
       valid = false
       return
     }
-    renderer.getDrawingBufferSize(size)
-    if (!texture || texture.image.width !== size.x || texture.image.height !== size.y) {
+    // The screen viewport, in buffer pixels: the space this frame was drawn in (V-L3D-1).
+    renderer.getCurrentViewport(viewport)
+    const width = viewport.z
+    const height = viewport.w
+    if (!texture || texture.image.width !== width || texture.image.height !== height) {
       texture?.dispose()
-      texture = new FramebufferTexture(size.x, size.y)
+      texture = new FramebufferTexture(width, height)
       history.value = texture
       valid = false
     }
